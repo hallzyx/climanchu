@@ -86,6 +86,8 @@ strong{color:#fff}
 padding:6px 10px;background:#05121d;border-left:6px solid var(--hielo)}
 .uri{font-family:var(--mono);font-size:13px;color:#cfe9ff;overflow-wrap:anywhere;margin:0}
 .uri span{font-family:var(--sans);color:var(--suave);display:block;font-size:12px}
+.pista{margin:8px 0 0;font-size:13px;color:#cfe9ff}
+.pista em{font-style:normal;font-family:var(--mono);color:#fff}
 .permiso{display:flex;gap:12px;align-items:flex-start}
 .sello{flex:none;font-family:var(--px);font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#fff;
 background:#1f4d1a;border:3px solid;border-color:#8fd86a #10260b #10260b #8fd86a;box-shadow:2px 2px 0 #000;padding:6px 8px;white-space:nowrap}
@@ -138,7 +140,7 @@ h1{font-size:17px}
 .nombre{font-size:19px}
 .host{font-size:19px}
 .decision{grid-template-columns:1fr}
-.decision .aprobar{order:-1}
+.permiso{flex-direction:column;gap:8px}
 .marca{font-size:16px}
 .acciones{flex-direction:column}
 .acciones .btn{width:100%}
@@ -193,7 +195,8 @@ def pagina_consentimiento(*, rid: str, csrf: str, nombre: str, redirect_uri: str
 <span class="nover"><b>No verificado</b>Nombre declarado por la propia aplicación.</span></section>
 <section class="bloque destino" aria-labelledby="t-dest"><p class="eti" id="t-dest">Volverá a</p>
 <p class="host">{esc(redirect_host)}</p>
-<p class="uri"><span>Dirección completa de retorno</span>{esc(redirect_uri)}</p></section>
+<p class="uri"><span>Dirección completa de retorno</span>{esc(redirect_uri)}</p>
+<p class="pista">Lee el dominio completo hasta el final: <em>ejemplo.com.otro-sitio.net</em> no es <em>ejemplo.com</em>.</p></section>
 <section class="bloque permiso" aria-labelledby="t-perm"><span class="sello" id="t-perm">Solo lectura</span>
 <p>Podrá <strong>consultar</strong> los datos de tu Climanchu; <strong>no podrá modificar nada</strong>. Permisos: {permisos}</p></section>
 <p class="aviso"><b>Atención</b>Aprueba solo si tú iniciaste esta conexión desde una aplicación que reconoces y el destino de arriba es el que esperas.</p>
@@ -223,7 +226,7 @@ def pagina_apps(*, apps: list[dict], csrf: str, mensaje: str | None = None) -> s
              '<input type="hidden" name="all" value="1"><button class="btn rechazar" type="submit">Revocar todas</button></form>') if apps else ""
     return _base("Aplicaciones conectadas", f"""<p class="eti">Tu cuenta</p>
 <h1>Aplicaciones conectadas</h1>{msg}
-<p class="lead">Estas aplicaciones tienen acceso de solo lectura. Al revocar, dejan de poder consultar tus datos.</p>
+<p class="lead">{"Estas aplicaciones tienen acceso de solo lectura. Al revocar, dejan de poder consultar tus datos." if apps else "Aquí aparecerán las aplicaciones a las que des acceso de solo lectura."}</p>
 {lista}
 <div class="acciones">{todas}
 <form method="post" action="/oauth/logout"><input type="hidden" name="csrf" value="{esc(csrf)}"><button class="btn sec" type="submit">Cerrar sesión</button></form></div>""")
