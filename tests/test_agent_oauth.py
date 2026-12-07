@@ -572,3 +572,16 @@ def test_build_providers_crea_el_servidor_desde_el_entorno(hash_pw, tmp_path):
 def test_utilidades_de_validacion():
     assert redirect_permitido(CB) and redirect_permitido("http://localhost:1/cb") and not redirect_permitido("http://evil.com/cb")
     assert limpiar_nombre("A‮B\x00C") == "ABC" and limpiar_nombre("") == "Aplicación sin nombre" and len(limpiar_nombre("x" * 500)) == 80
+
+
+def test_contrasena_en_claro_solo_como_atajo_de_demo(tmp_path):
+    from climanchu.agent.oauth.passwords import verify_password
+    env = {"CLIMANCHU_AUTH_PROVIDERS": "dueno", "CLIMANCHU_AUTH_DUENO_KIND": "oauth_server", "CLIMANCHU_AUTH_DUENO_PASSWORD": "demo-clave-larga-123",
+           "CLIMANCHU_AUTH_DUENO_SESSION_SECRET": "x" * 32, "CLIMANCHU_AUTH_DUENO_DB": str(tmp_path / "o.db")}
+    p = build_providers(env, AUD)[0]
+    assert p.password_hash.startswith("scrypt:") and "demo-clave-larga-123" not in p.password_hash
+    assert verify_password("demo-clave-larga-123", p.password_hash) and not verify_password("otra-clave-larga-1", p.password_hash)
+    with pytest.raises(AuthConfigError):                                     # demasiado corta: falla cerrado
+        build_providers({**env, "CLIMANCHU_AUTH_DUENO_PASSWORD": "corta"}, AUD)
+    with pytest.raises(AuthConfigError, match="PASSWORD"):                   # sin ninguna de las dos
+        build_providers({k: v for k, v in env.items() if k != "CLIMANCHU_AUTH_DUENO_PASSWORD"}, AUD)

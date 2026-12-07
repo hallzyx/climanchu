@@ -6,7 +6,7 @@ Configuración (todas las variables empiezan con CLIMANCHU_AUTH_):
   jwt:      _ISSUER, _AUDIENCE (por defecto la URL del recurso), _JWKS_URL (opcional; si falta se descubre),
             _ALGORITHMS (por defecto RS256,ES256)
   api_key:  _KEYS=etiqueta:sha256hex,otra:sha256hex
-  oauth_server (servidor de autorización de un solo dueño, embebido): _PASSWORD_HASH (obligatoria), _SESSION_SECRET
+  oauth_server (servidor de autorización de un solo dueño, embebido): _PASSWORD_HASH (o, solo demos, _PASSWORD en claro), _SESSION_SECRET
             (recomendada, >= 16 caracteres), _DB (ruta SQLite; por defecto .climanchu/oauth.db)
 """
 from __future__ import annotations
@@ -57,7 +57,14 @@ def _oauth_server(name: str, get, recurso: str | None) -> AuthProvider:
         raise AuthConfigError(f"'{name}' (oauth_server) requiere CLIMANCHU_PUBLIC_URL")
     ph = get("PASSWORD_HASH", "") or ""
     if not ph:
-        raise AuthConfigError(f"'{name}' (oauth_server) requiere PASSWORD_HASH (genéralo con: python -m climanchu.agent owner hash-password)")
+        # Atajo para demos: contraseña en claro en el entorno; se convierte en hash al arrancar y no se guarda en disco.
+        # PASSWORD_HASH tiene prioridad; para producción usa el hash (así la contraseña no vive en el entorno).
+        from ..oauth.passwords import hash_password
+        claro = get("PASSWORD", "") or ""
+        if not claro:
+            raise AuthConfigError(f"'{name}' (oauth_server) requiere PASSWORD_HASH (python -m climanchu.agent owner hash-password) "
+                                  "o, solo para demos, PASSWORD (12-128 caracteres)")
+        ph = hash_password(claro)
     sec = get("SESSION_SECRET", "") or ""
     if not sec:
         warnings.warn(f"'{name}': sin SESSION_SECRET; las sesiones del dueño se reinician con cada arranque", stacklevel=2)

@@ -116,6 +116,7 @@ Cada método de inicio de sesión es un **proveedor** (`AuthProvider`) de un *ti
 | Variable | Significado |
 |---|---|
 | `CLIMANCHU_PUBLIC_URL` | URL pública del servidor (sin ruta), p. ej. `https://climanchu.tu-dominio.com`. **Obligatoria con autenticación**; https |
+| `CLIMANCHU_AUTH_<NOMBRE>_PASSWORD` | **Solo demos:** contraseña en claro (12-128 caracteres) en lugar de `_PASSWORD_HASH`; se convierte en hash al arrancar. Queda visible en el entorno del despliegue; para producción usa el hash |
 | `CLIMANCHU_AUTH_PROVIDERS` | Nombres de las instancias activas, separados por comas. **Si está vacía, el servidor no arranca** |
 | `CLIMANCHU_AUTH_<NOMBRE>_KIND` | `jwt` (por defecto), `api_key` u `oauth_server` |
 | `…_PASSWORD_HASH`, `…_SESSION_SECRET`, `…_DB` | (`oauth_server`) hash de la contraseña, secreto de sesión (≥ 16 caracteres) y ruta de la base SQLite |
