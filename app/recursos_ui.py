@@ -4,7 +4,7 @@ Convierte lo que el usuario escribe en los widgets a objetos de `climanchu.domai
 resultados del dominio a filas de tabla y textos en español. NO contiene reglas de requerimiento ni de
 faltantes: todo cálculo lo hace el dominio (requerimiento_comunidad, calcular_faltantes).
 
-Principio clave: un campo vacío es "no registrado" (None) y se muestra como pendiente de verificación,
+Principio clave: un campo vacío es "no registrado" (None) y se muestra como "faltan datos",
 nunca como 0.
 """
 from __future__ import annotations
@@ -18,7 +18,9 @@ from climanchu.domain import recursos as rc
 PREFIJO = "h4"                      # prefijo de las claves de st.session_state de esta sección
 NO_REGISTRADO = "no registrado"
 SIN_CALCULAR = "sin calcular"
-PENDIENTE = "pendiente de verificación"
+# Ficha incompleta. "Pendiente" queda reservado al NIVEL meteorológico (faltan horas de pronóstico), para que
+# la palabra no signifique dos cosas. Ninguna de las dos significa "sin riesgo" ni "cero".
+PENDIENTE = "faltan datos"
 PLACEHOLDER_PP = "ingrese la cantidad por persona"
 
 # Campos numéricos de la ficha (todas son cifras AGREGADAS de la comunidad, nunca datos personales)
@@ -193,7 +195,7 @@ def calcular_todo(estado: dict, nombres: list[str]) -> dict:
 
     Devuelve {'reqs': [Requerimiento], 'errores': {nombre: msg}, 'faltantes': {bien: Faltante} | None,
     'error_inventario': msg | None, 'error_pp': msg | None}.
-    Un dato inválido no rompe nada: esa comunidad queda 'pendiente de verificación' con el mensaje.
+    Un dato inválido no rompe nada: esa comunidad queda con 'faltan datos' y el mensaje.
     """
     general = por_persona_desde_estado(estado)
     # la cantidad por persona general se valida con el propio dominio sobre una ficha mínima de prueba
@@ -315,7 +317,7 @@ def filas_faltantes(faltantes: dict) -> list[dict]:
         sin = f.requerido is None
         nota = ""
         if f.incompleto:
-            nota = "Mínimo conocido. Pendientes: " + ", ".join(f.comunidades_pendientes)
+            nota = "Mínimo conocido. Faltan datos de: " + ", ".join(f.comunidades_pendientes)
         if f.comprometido > f.disponible:
             nota = (nota + ". " if nota else "") + "Lo comprometido supera lo disponible: neto 0."
         filas.append({
@@ -331,7 +333,7 @@ def filas_faltantes(faltantes: dict) -> list[dict]:
 
 
 def resumen_comunidad(r: rc.Requerimiento) -> list[tuple[str, str]]:
-    """[(bien corto, cantidad o 'sin calcular'/'pendiente de verificación')] para la tarjeta de la ficha."""
+    """[(bien corto, cantidad o 'sin calcular'/'faltan datos')] para la tarjeta de la ficha."""
     out = []
     for b in rc.BIENES:
         v = r.requerido.get(b)
@@ -342,7 +344,7 @@ def resumen_comunidad(r: rc.Requerimiento) -> list[tuple[str, str]]:
 
 # ----------------------------------------------------------------------------- contexto del hito 3
 NIVEL_TXT = {0: ("ROJO", "!!", "revisar primero"), 1: ("ÁMBAR", "!", "vigilar"),
-             2: ("VERDE", "o", "sin exposición destacada"), 3: ("PENDIENTE", "?", "pendiente de verificación")}
+             2: ("VERDE", "o", "sin exposición destacada"), 3: ("PENDIENTE", "?", "sin datos de pronóstico suficientes: verificar")}
 
 
 def contexto_h3(prio: dict | None, h: int, largo: int = 24, serie: str = "real") -> dict:

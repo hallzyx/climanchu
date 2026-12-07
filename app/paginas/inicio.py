@@ -15,9 +15,9 @@ def tarjeta_html(e: dict) -> str:
     peor = f'{esc(e["peor"])}{" (noche)" if e["noche"] else ""}' if e["peor"] else "sin dato"
     marcas = []
     if e["incierta"]:
-        marcas.append('<span class="cm-tag warn">Cerca del umbral: confirmar en campo</span>')
+        marcas.append(styles.tag_html("Cerca del umbral: confirmar en campo", "umbral", warn=True))
     if e["empate"]:
-        marcas.append('<span class="cm-tag">Empate técnico con la siguiente</span>')
+        marcas.append(styles.tag_html("Empate técnico con la siguiente", "empate"))
     return (f'<div class="cm-card {e["clase"]}"><div class="cm-rank">{e["pos"]}.º en revisar</div>'
             f'<div class="cm-name">{esc(e["nombre"])}</div>'
             f'<div>{styles.nivel_html(e["clase"], e["sym"], e["nivel"], e["desc"])}</div>'
@@ -31,8 +31,8 @@ def render(d: cx.Datos) -> None:
     est = rt.estaciones(d.prio, d.lima, h, largo, cx.serie(sim))
     a = d.lima[h] if d.lima else ""
     titulo("¿Dónde revisar primero?",
-           "Climanchu afina el pronóstico de frío y viento a 3 km en la Cordillera Blanca y sugiere qué comunidades "
-           "revisar primero. " + (f"Ventana de <b>{largo} h</b> desde <b>{esc(a)}</b> (hora de Lima): "
+           "Climanchu mira el pronóstico de frío y viento con más detalle (cada 3 km) en la Cordillera Blanca y sugiere "
+           "qué comunidades revisar primero. " + (f"Ventana de <b>{largo} h</b> desde <b>{esc(a)}</b> (hora de Lima): "
                                   f"{esc(rt.frase_conteo(est))}." if est else ""), lectura=False)
     if sim:
         md('<span class="cm-sim">SIMULACIÓN · NO ES EL PRONÓSTICO</span>')

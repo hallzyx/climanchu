@@ -33,7 +33,7 @@ def tabla_requerimiento(filas: list[dict]) -> str:
                       f'<td class="note">{esc(f["pendientes"])}</td></tr>')
     return (f'<div class="cm-tw" tabindex="0" role="region" aria-label="Requerimiento por comunidad"><table class="cm-t">'
             f'<thead><tr><th scope="col">Comunidad</th><th scope="col">Estado</th><th scope="col">Personas</th>{cab}'
-            f'<th scope="col">Pendiente de verificación</th></tr></thead><tbody>{"".join(cuerpo)}</tbody></table></div>')
+            f'<th scope="col">Datos que faltan</th></tr></thead><tbody>{"".join(cuerpo)}</tbody></table></div>')
 
 
 def tabla_faltantes(filas: list[dict]) -> str:
@@ -50,12 +50,13 @@ def tabla_faltantes(filas: list[dict]) -> str:
             f'<td style="white-space:nowrap">{ui.barra_html(f["cobertura"])}</td><td class="note">{esc(nota)}</td></tr>')
     return ('<div class="cm-tw" tabindex="0" role="region" aria-label="Faltantes frente al inventario"><table class="cm-t">'
             '<thead><tr><th scope="col">Bien</th><th scope="col">Requerido</th><th scope="col">Disponible</th>'
-            '<th scope="col">Comprometido</th><th scope="col">Neto</th><th scope="col">Faltante</th>'
+            f'<th scope="col"><abbr title="{esc(styles.GLOSARIO["comprometido"])}">Comprometido</abbr></th>'
+            f'<th scope="col"><abbr title="{esc(styles.GLOSARIO["neto"])}">Neto</abbr></th><th scope="col">Faltante</th>'
             '<th scope="col">Cobertura</th><th scope="col">Observación</th></tr></thead>'
             f'<tbody>{"".join(cuerpo)}</tbody></table></div>')
 
 
-def kpis_frazadas(calc: dict) -> str:
+def kpis_frazadas(calc: dict, est: list[dict] | None = None) -> str:
     """Tres cifras grandes de frazadas (el bien con referencia cargada). Texto, nunca 0 si falta el dato."""
     c = rt.cierre_abrigo(calc)
     if c is None:
@@ -66,7 +67,9 @@ def kpis_frazadas(calc: dict) -> str:
         na = "" if v[0].isdigit() else "na"
         return f'<div class="cm-kpi"><span>{esc(lbl)}</span><b class="{na}">{esc(v)}</b>' + \
             (f"<small>{esc(sub)}</small>" if sub else "") + "</div>"
-    return ('<div class="cm-kpis">' + k("Frazadas requeridas", c["requerido"])
+    detalle = rt.frase_requerido(calc, est or []) or ""
+    detalle = detalle[len(c["requerido"]):].strip() if detalle.startswith(c["requerido"]) else ""
+    return ('<div class="cm-kpis">' + k("Frazadas requeridas", c["requerido"], detalle)
             + k("Netas en almacén", c["neto"], "disponible − comprometido")
             + k("Frazadas que faltan", c["faltante"], "mínimo conocido" if c["incompleto"] else "") + "</div>")
 
@@ -102,13 +105,13 @@ def _ficha(i: int, nombre: str, ctx: dict, r: rc.Requerimiento, error: str | Non
         partes = []
         if error:
             partes.append(f'<div class="cm-callout err"><b class="t">Dato inválido</b>{esc(error)}. Corrija el valor; '
-                          f'mientras tanto la comunidad queda {ui.PENDIENTE}.</div>')
+                          'mientras tanto no se calcula su abrigo (faltan datos).</div>')
         if r.estado == "completo":
             partes.append(f'<span class="cm-st ok">Completo</span> <span class="cm-small">{ui.fmt_cantidad(r.personas)} '
                           'personas (afectadas + damnificadas)</span>')
         else:
             pend = ", ".join(r.pendientes) if not error else "corregir el dato inválido"
-            partes.append(f'<span class="cm-st pend">? {esc(ui.PENDIENTE)}</span> '
+            partes.append('<span class="cm-st pend">Faltan datos de la comunidad</span> '
                           f'<span class="cm-small">Falta registrar: {esc(pend)}</span>')
         items = "".join(f'<li><span>{esc(k)}</span><b class="{"na" if not v[0].isdigit() else ""}">{esc(v)}</b></li>'
                         for k, v in ui.resumen_comunidad(r))
@@ -125,7 +128,7 @@ def render(d: cx.Datos) -> None:
     nombres = ui.nombres_demo()
     titulo("¿Alcanza el abrigo?",
            "Registra cuántas personas necesitan abrigo en cada comunidad y qué hay en el almacén. Un campo vacío es "
-           f"<b>no registrado</b> ({esc(ui.PENDIENTE)}), nunca cero.")
+           "<b>no registrado</b> (faltan datos), nunca cero.")
     c1, c2 = st.columns([4, 1.6], vertical_alignment="center")
     with c1:
         md(f'<span class="cm-pill demo">{esc(ui.etiqueta_origen(estado))}</span>')
@@ -148,7 +151,8 @@ def render(d: cx.Datos) -> None:
 
     if t_res.open:
         with t_res:
-            md(kpis_frazadas(calc))
+            est = rt.estaciones(d.prio, d.lima, h, largo, cx.serie(sim), calc)
+            md(kpis_frazadas(calc, est))
             md('<h2 class="cm-h2">Faltantes frente al inventario</h2>')
             if calc["error_inventario"]:
                 md(f'<div class="cm-callout err"><b class="t">Dato inválido</b>{esc(calc["error_inventario"])}. '
@@ -156,7 +160,7 @@ def render(d: cx.Datos) -> None:
             else:
                 md(tabla_faltantes(ui.filas_faltantes(calc["faltantes"])))
             md('<p class="cm-small">Faltante = requerido − neto (nunca negativo), redondeado hacia arriba. '
-               '«Mínimo conocido»: hay comunidades pendientes de verificación; no se cuentan como cero y el requerido '
+               '«Mínimo conocido»: a algunas comunidades les faltan datos; no se cuentan como cero y el requerido '
                'real puede ser mayor.</p>')
             md('<h2 class="cm-h2">Requerimiento preliminar por comunidad</h2>')
             md(tabla_requerimiento(ui.filas_requerimiento(calc["reqs"], calc["faltantes"], calc["errores"])))
@@ -193,14 +197,15 @@ def render(d: cx.Datos) -> None:
             with inv:
                 with st.container(border=True, key="rec_inv"):
                     md('<h2 class="cm-h2" style="margin-top:0">Inventario municipal</h2>'
-                       '<p class="cm-small">Disponible en almacén y ya comprometido (reservado). '
-                       'Neto = disponible − comprometido.</p>')
+                       '<p class="cm-small">Disponible en almacén y ya comprometido (reservado para otro uso). '
+                       '<b>Neto</b> = disponible − comprometido: lo que queda libre.</p>')
                     for b in rc.BIENES:
                         md(f'<p class="cm-small" style="margin:.5rem 0 0 0"><b>{esc(rc.ETIQUETAS[b])}</b></p>')
                         c1, c2 = st.columns(2)
                         c1.number_input(f"Disponible · {rc.ETIQUETAS[b]}", key=ui.clave_inv("disponible", b),
                                         value=None, step=1, placeholder=ui.NO_REGISTRADO)
                         c2.number_input(f"Comprometido · {rc.ETIQUETAS[b]}", key=ui.clave_inv("comprometido", b),
-                                        value=None, step=1, placeholder=ui.NO_REGISTRADO)
+                                        value=None, step=1, placeholder=ui.NO_REGISTRADO,
+                                        help=styles.GLOSARIO["comprometido"])
                     md('<p class="cm-small">Una casilla vacía del inventario se cuenta como 0 (criterio del dominio: lo '
                        'no registrado no se da por disponible).</p>')

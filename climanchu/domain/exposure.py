@@ -167,7 +167,7 @@ def _motivo(ev: Evaluacion) -> str:
         return f"Sin exposición destacada: mínima {ev.t_min_c:.1f} °C, viento máximo {ev.viento_max_kmh:.0f} km/h"
     if ev.incierta:
         base += (f". Cerca del umbral (margen de error del modelo: ±{SIGMA_T_C} °C y "
-                 f"±{SIGMA_VIENTO_KMH:.0f} km/h): confirmar en campo")
+                 f"±{SIGMA_VIENTO_KMH:.1f} km/h): confirmar en campo")
     return base
 
 
@@ -191,6 +191,29 @@ def ordenar(evaluaciones: list[Evaluacion]) -> list[dict]:
     return out
 
 
+def razon_nivel(e: Evaluacion) -> str:
+    """Qué variable decide el nivel, con su cifra y el umbral (solo texto; las reglas están en `_nivel_hora`).
+
+    Ej.: 'por viento: 28 km/h ≥ 25', 'por helada: mínima -0.1 °C ≤ 0', 'mínima 6.7 °C > 4 y viento máximo 18 km/h < 25'.
+    """
+    if e.nivel == PENDIENTE or e.t_min_c is None or e.viento_max_kmh is None:
+        return "datos meteorológicos insuficientes"
+    t, v, s = e.t_min_c, e.viento_max_kmh, e.sensacion_min_c
+    if e.nivel == ROJO:
+        if t <= HELADA_C:
+            return f"por helada: mínima {t:.1f} °C ≤ {HELADA_C:g}"
+        return (f"por sensación térmica: {s:.1f} °C ≤ {SENSACION_CRITICA_C:g} con viento de {v:.0f} km/h "
+                f"≥ {VIENTO_FUERTE_KMH:g}")
+    if e.nivel == AMBAR:
+        partes = []
+        if t <= FRIO_ALERTA_C:
+            partes.append(f"por frío: mínima {t:.1f} °C ≤ {FRIO_ALERTA_C:g}")
+        if v >= VIENTO_FUERTE_KMH:
+            partes.append(f"por viento: {v:.0f} km/h ≥ {VIENTO_FUERTE_KMH:g}")
+        return " y ".join(partes)
+    return f"mínima {t:.1f} °C > {FRIO_ALERTA_C:g} y viento máximo {v:.0f} km/h < {VIENTO_FUERTE_KMH:g}"
+
+
 def comparar_con_global(eval_modelo: list[Evaluacion], eval_global: list[Evaluacion]) -> list[dict]:
     """Qué cambia al usar el modelo de 3 km en lugar del pronóstico global de 27 km.
 
@@ -210,10 +233,8 @@ def comparar_con_global(eval_modelo: list[Evaluacion], eval_global: list[Evaluac
         txt = ""
         nm, ng = _NOMBRE_NIVEL[e.nivel], _NOMBRE_NIVEL[g.nivel]
         if cambia_nivel:
-            def _min(x):
-                return "" if x.t_min_c is None else f" (mínima {x.t_min_c:.1f} °C)"
-            txt = (f"El pronóstico global lo clasificaría '{ng}'{_min(g)}; "
-                   f"Climanchu 3 km lo clasifica '{nm}'{_min(e)}.")
+            txt = (f"El pronóstico global lo clasificaría '{ng}' ({razon_nivel(g)}); "
+                   f"Climanchu 3 km lo clasifica '{nm}' ({razon_nivel(e)}).")
         elif cambia_pos:
             txt = (f"Mismo nivel, pero pasa del puesto {pos_g[e.nombre]} (global) al {pos_m[e.nombre]} (Climanchu).")
         out.append({"nombre": e.nombre, "nivel_modelo": e.nivel, "nivel_global": g.nivel,

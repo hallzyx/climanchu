@@ -68,8 +68,7 @@ html,body,.stApp,[data-testid="stAppViewContainer"]{background:var(--bg) !import
 .stApp h1,.stApp h2,.stApp h3{font-family:var(--head) !important;letter-spacing:-.01em}
 [data-testid="stDecoration"],footer,[data-testid="stAppDeployButton"],#MainMenu,[data-testid="stMainMenu"]{display:none !important}
 /* contenedor principal: aire a los lados, ancho de lectura en las páginas de texto */
-.block-container,[data-testid="stMainBlockContainer"]{padding:4.75rem 1.5rem 2.5rem 1.5rem !important;max-width:100% !important}
-[data-testid="stMainBlockContainer"]:has(.cm-lectura){max-width:1180px !important;margin:0 auto}
+.block-container,[data-testid="stMainBlockContainer"]{padding:4.75rem 1.5rem 2.5rem 1.5rem !important;max-width:1360px !important;margin:0 auto}
 @media (max-width:640px){.block-container,[data-testid="stMainBlockContainer"]{padding:4.5rem 1rem 2rem 1rem !important}}
 /* foco visible con teclado en todo */
 .stApp a:focus-visible,.stApp button:focus-visible,.stApp input:focus-visible,.stApp [role="radio"]:focus-visible,
@@ -117,6 +116,7 @@ html,body,.stApp,[data-testid="stAppViewContainer"]{background:var(--bg) !import
 .cm-niv.verde{color:var(--verde);background:var(--verde-bg);border-color:#3f7a35}.cm-niv.verde i{background:#3f9a3a;color:#fff}
 .cm-niv.pend{color:var(--pend);background:repeating-linear-gradient(135deg,#262c3a 0 6px,#1d2230 6px 12px);border-color:#6b7385}
 .cm-niv.pend i{background:#6b7280;color:#fff}
+@media (max-width:640px){.cm-niv{white-space:normal;line-height:1.25;max-width:100%}}
 .cm-tag{display:inline-block;font-size:.85rem;line-height:1.2;padding:.25rem .55rem;border-radius:6px;background:var(--s3);color:var(--text);border:1px solid var(--line2)}
 .cm-tag.warn{background:#352a0e;border-color:#9a7418;color:#ffe7a8}
 /* ---------- tarjetas ---------- */
@@ -152,9 +152,16 @@ html,body,.stApp,[data-testid="stAppViewContainer"]{background:var(--bg) !import
 .stApp [data-testid="stBaseButton-primary"]:hover{background:#b5e3ff !important}
 .stApp [data-testid="stBaseButton-secondary"]{background:var(--s2) !important;border-color:var(--line2) !important}
 .stApp [data-testid="stBaseButton-secondary"] p{font-weight:600}
+/* enlace de página con aspecto de botón principal (M4) */
+.st-key-cm_siguiente [data-testid="stPageLink"] a{background:var(--ice) !important;border-radius:8px;padding:.55rem 1.1rem;display:inline-flex}
+.st-key-cm_siguiente [data-testid="stPageLink"] a p,.st-key-cm_siguiente [data-testid="stPageLink"] a span{color:#08121c !important;font-weight:700;font-size:1.02rem}
+.st-key-cm_siguiente [data-testid="stPageLink"] a:hover{background:#b5e3ff !important}
+/* botón de copiar de los recuadros de código: siempre visible (no solo al pasar el ratón) */
+[data-testid="stCode"] div:has([data-testid="stElementToolbarButton"]),[data-testid="stCode"] button{opacity:1 !important;visibility:visible !important}
 /* ---------- mapa 3D: el componente NO cambia; solo se respeta su alto de siempre ---------- */
 iframe[title="st.iframe"],[data-testid="stIFrame"],.stIFrame iframe,[data-testid="stCustomComponentV1"]{height:max(600px, calc(100vh - 128px)) !important;border:0}
 .stElementContainer:has(> iframe.stIFrame){height:auto !important;flex:0 0 auto !important}
+.stElementContainer:has(iframe[srcdoc*="cm-cierra-menu"]){display:none !important}
 .cm-maphint{font-size:.9rem;color:var(--muted);margin:.2rem 0 .3rem 0}
 /* ---------- ruta tipo metro: una estación por comunidad, la línea solo indica ORDEN ---------- */
 .st-key-ruta_linea{gap:0 !important}
@@ -185,8 +192,8 @@ iframe[title="st.iframe"],[data-testid="stIFrame"],.stIFrame iframe,[data-testid
 }
 /* ---------- recursos ---------- */
 .cm-ficha-h{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .8rem;margin-bottom:.4rem}
-.stApp ul.cm-req{list-style:none;margin:.3rem 0 0 0 !important;padding:0 !important;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.4rem}
-.stApp ul.cm-req li{margin:0 !important;display:flex;justify-content:space-between;gap:.5rem;background:var(--s2);padding:.45rem .7rem;border-radius:6px;font-size:.95rem}
+ul.cm-req{list-style:none !important;margin:.3rem 0 0 0 !important;padding:0 !important;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.4rem}
+ul.cm-req li{margin:0 !important;display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem .75rem;background:var(--s2);padding:.45rem .7rem;border-radius:6px;font-size:.95rem}
 .cm-req b{color:var(--text);font-variant-numeric:tabular-nums}
 .cm-req b.na,.cm-t td.na{color:var(--ambar);font-weight:400;font-style:italic}
 .cm-st{display:inline-block;font-weight:700;font-size:.85rem;padding:.2rem .5rem;border-radius:6px;white-space:nowrap}
@@ -213,7 +220,9 @@ iframe[title="st.iframe"],[data-testid="stIFrame"],.stIFrame iframe,[data-testid
 .cm-t tr.tot th{font-family:var(--head)}
 .cm-t td.falt{font-weight:700;color:#ffb3a6}
 .cm-t td.falt.na{color:var(--ambar)}
-.cm-t .note{font-size:.88rem;color:var(--muted);min-width:200px}
+.cm-t .note{font-size:.88rem;color:var(--muted);min-width:140px;white-space:normal}
+.cm-t td,.cm-t th{overflow-wrap:anywhere}
+abbr[title],[title].cm-def{text-decoration:underline dotted;text-underline-offset:3px;cursor:help}
 .h4-bar{display:inline-flex;gap:2px;vertical-align:middle;padding:2px;background:#05070b;border-radius:4px}
 .h4-bar i{display:block;width:8px;height:14px;border-radius:1px}
 .h4-bar i.off{background:#2a3447}
@@ -232,6 +241,29 @@ iframe[title="st.iframe"],[data-testid="stIFrame"],.stIFrame iframe,[data-testid
 [data-testid="stAlert"] p{font-size:1rem}
 </style>
 """
+
+# Cierra el menú lateral (navegación plegada en móvil) al elegir una página. Va en un iframe de alto 0 oculto por CSS.
+CIERRA_MENU_JS = """<script>/* cm-cierra-menu */
+(function () {
+  var d = window.parent && window.parent.document;
+  if (!d || d.getElementById('cm-cierra-menu')) return;
+  // El código se instala en la página principal: este iframe se recrea al cambiar de página.
+  var s = d.createElement('script');
+  s.id = 'cm-cierra-menu';
+  s.textContent = "(" + function () {
+    function cerrar() {
+      var b = document.querySelector('[data-testid=\\"stSidebarCollapseButton\\"] button');
+      if (b) b.click();
+    }
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('[data-testid=\\"stSidebar\\"] a');
+      if (a && window.innerWidth < 768) setTimeout(cerrar, 150);
+    }, true);
+  }.toString() + ")();";
+  d.head.appendChild(s);
+})();
+</script>"""
+
 
 DISCLAIMER = ("Estimación meteorológica de ~3 km. No sustituye a SENAMHI, a la evaluación EDAN "
               "ni a las decisiones de las autoridades.")
@@ -253,22 +285,52 @@ def logo_data_uri() -> str:
 
 
 def source_html(source: str, rango: str, seconds: float | None) -> str:
-    """Rótulo de la fuente del pronóstico (siempre visible: la demostración NO es el clima de hoy)."""
+    """Rótulo de la fuente del pronóstico, en palabras de la usuaria. Lo técnico va en el tooltip (title)."""
+    extra = f" El modelo tardó {seconds:.0f} s." if seconds else ""
     if source == "demo":
-        chip = ('<span class="cm-pill demo"><b>Datos de demostración</b> · GFS real del reto, julio 2024 '
-                '(no es el clima de hoy)</span>')
+        tec = ("Pronóstico global GFS real, del reto de la Hackathon IA PUCP 2026 (julio 2024), afinado a 3 km por "
+               "el modelo Climanchu." + extra)
+        chip = (f'<span class="cm-pill demo" title="{tec}"><b>Datos de demostración</b> · ejemplo real de julio 2024, '
+                'no es el pronóstico de hoy</span>')
     else:
-        nombre = {"open-meteo": "GFS en vivo (Open-Meteo)", "cache": "GFS en vivo (caché local)"}.get(source, source)
-        chip = f'<span class="cm-pill live"><b>Fuente</b> · {nombre}</span>'
-    extra = f' · modelo {seconds:.0f} s' if seconds else ""
-    return f'<div class="cm-fuente">{chip}<span class="cm-pill">{rango}{extra}</span></div>'
+        nombre = {"open-meteo": "Open-Meteo", "cache": "Open-Meteo, copia guardada"}.get(source, source)
+        tec = f"Pronóstico global GFS de hoy ({nombre}), afinado a 3 km por el modelo Climanchu.{extra}"
+        chip = f'<span class="cm-pill live" title="{tec}"><b>Pronóstico de hoy</b> · en vivo</span>'
+    return f'<div class="cm-fuente">{chip}<span class="cm-pill" title="{tec}">{rango}</span></div>'
+
+
+AYUDA_NIVEL = {
+    "rojo": "Rojo: revisar primero (helada o frío y viento fuertes previstos).",
+    "ambar": "Ámbar (amarillo): vigilar; frío o viento cerca de los umbrales.",
+    "verde": "Verde: sin exposición destacada, es decir, sin helada, frío ni viento fuerte previstos. No es una garantía.",
+    "pend": "Pendiente: faltan horas de pronóstico para evaluar; hay que verificar. Nunca significa «sin riesgo».",
+}
 
 
 def nivel_html(clase: str, sym: str, nivel: str, desc: str | None = None) -> str:
-    """Etiqueta de nivel: color + símbolo + texto. `clase`: rojo | ambar | verde | pend."""
+    """Etiqueta de nivel: color + símbolo + texto. `clase`: rojo | ambar | verde | pend. Tooltip de una línea."""
     import html as _h
     txt = _h.escape(nivel + (f" · {desc}" if desc else ""))
-    return f'<span class="cm-niv {clase}"><i aria-hidden="true">{_h.escape(sym)}</i>{txt}</span>'
+    tip = _h.escape(AYUDA_NIVEL.get(clase, ""), quote=True)
+    return f'<span class="cm-niv {clase}" title="{tip}"><i aria-hidden="true">{_h.escape(sym)}</i>{txt}</span>'
+
+
+# Glosario de una línea (tooltips y «Cómo se lee»)
+GLOSARIO = {
+    "empate": "Empate técnico: el riesgo es casi igual al de la siguiente comunidad; el orden entre ambas puede invertirse.",
+    "umbral": "Cerca del umbral: con el margen de error del modelo, el nivel podría cambiar. Confirmar en campo.",
+    "exposicion": "Exposición destacada: helada, frío (≤ 4 °C) o viento fuerte (≥ 25 km/h) previstos en la ventana.",
+    "ventana": "Ventana evaluada: el periodo de horas (24 o 48) que se revisa, desde la hora elegida.",
+    "comprometido": "Comprometido: ya reservado para otro uso; no está libre.",
+    "neto": "Neto: lo que queda libre en almacén (disponible − comprometido).",
+}
+
+
+def tag_html(texto: str, clave: str, warn: bool = False) -> str:
+    """Marca pequeña con tooltip de una línea (`clave` en GLOSARIO)."""
+    import html as _h
+    return (f'<span class="cm-tag{" warn" if warn else ""} cm-def" title="{_h.escape(GLOSARIO[clave], quote=True)}">'
+            f'{_h.escape(texto)}</span>')
 
 
 def explica_svg() -> str:

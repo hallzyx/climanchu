@@ -151,7 +151,7 @@ def test_ventana_casi_al_final_del_pronostico_no_rompe(demo):
     _, ctx = demo
     r = iu.preparar_informe(ctx, 44, 24, ru.estado_inicial(), False, AHORA)      # quedan 4 h: todo pendiente
     assert r.error is None and "solo 4 h de 24 h" in r.ventana
-    assert "0 en rojo, 0 en ámbar, 0 en verde y 6 pendientes" in texto_pdf(r.pdf).replace("\n", " ")
+    assert "0 en rojo, 0 en ámbar, 0 en verde y 6 sin datos de pronóstico (pendientes de verificación)" in texto_pdf(r.pdf).replace("\n", " ")
 
 
 def test_ediciones_se_rotulan_como_datos_editados_sin_verificar(demo):

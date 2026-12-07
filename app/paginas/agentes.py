@@ -27,12 +27,20 @@ def render(d: cx.Datos) -> None:  # noqa: ARG001 - misma firma que las demás p�
            "lo que escribes en Recursos. Si no lo necesitas, puedes ignorar esta página.")
 
     url, origen = ag.url_mcp(_cabeceras(), os.environ)
+    md('<div class="cm-callout"><b class="t">Antes de empezar</b>Para activarlo, el servidor de agentes debe estar '
+       'desplegado junto a la app (con <code>docker compose</code>, ver <code>docs/AGENTES.md</code>). Si tu '
+       'administrador ya lo hizo, usa la dirección de abajo. Esta página no comprueba la conexión.</div>')
     md('<h2 class="cm-h2">1. Copia la dirección del conector</h2>')
     if url:
         st.code(url, language=None, wrap_lines=True)
-        md('<p class="cm-small">Usa el botón de copiar del recuadro. '
+        md('<p class="cm-small">Para copiarla, pulsa el icono de copiar a la derecha del recuadro (o selecciona el texto '
+           'y usa Ctrl+C). '
            + ("La dirección se deduce de cómo abriste esta página." if origen == "peticion"
               else "La dirección viene de la configuración del despliegue (CLIMANCHU_PUBLIC_URL).") + "</p>")
+        if ag.es_local(url):
+            md('<div class="cm-callout warn"><b class="t">Esta dirección solo sirve en tu equipo</b>Para Claude en la web '
+               'necesitas una dirección pública (https://…); localhost solo sirve para pruebas en tu equipo, por '
+               'ejemplo con Claude Code.</div>')
     else:
         md('<div class="cm-callout warn"><b class="t">Dirección no disponible</b>La dirección pública del conector se '
            'configura en el despliegue (variable CLIMANCHU_PUBLIC_URL). Termina en <b>/mcp</b>, en el mismo dominio '

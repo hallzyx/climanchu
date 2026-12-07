@@ -78,3 +78,9 @@ def url_mcp(headers=None, env=None) -> tuple[str | None, str]:
 
 def comando_claude_code(url: str) -> str:
     return f"claude mcp add --transport http climanchu {url}"
+
+
+def es_local(url: str) -> bool:
+    """True si la URL apunta a este equipo (localhost, 127.0.0.1, ::1): Claude en la web no puede llegar a ella."""
+    host = urlsplit(url or "").netloc
+    return bool(host) and _es_local(host)

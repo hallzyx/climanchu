@@ -51,7 +51,8 @@ def test_estacion_lleva_nivel_con_simbolo_y_texto_y_hora_de_lima():
     assert rojo["peor"] == LIMA[0] and rojo["noche"] and rojo["incierta"]
     assert rojo["motivo_corto"] == "Motivo" and "Cerca del umbral" in rojo["motivo"]
     # "pendiente" NUNCA se presenta como sin riesgo y sin hora inventada
-    assert (pend["nivel"], pend["sym"], pend["desc"]) == ("PENDIENTE", "?", "pendiente de verificación")
+    assert (pend["nivel"], pend["sym"]) == ("PENDIENTE", "?") and "verificar" in pend["desc"]
+    assert "sin riesgo" not in pend["desc"] and "riesgo" not in pend["motivo"].replace("ausencia de riesgo", "")
     assert pend["peor"] is None
     assert est[0]["cambio"] == "cambia"
 
@@ -62,8 +63,22 @@ def test_abrigo_por_estacion_nunca_es_cero_si_falta_el_dato():
     prio = _prio()
     est = {e["nombre"]: e for e in rt.estaciones(prio, LIMA, 0, 24, "real", calc)}
     assert est["Huaraz"]["abrigo"] == "60 frazadas" and not est["Huaraz"]["abrigo_pend"]
-    assert est["Recuay"]["abrigo"].startswith(ui.PENDIENTE) and est["Recuay"]["abrigo_pend"]
+    # la ficha incompleta dice qué falta, con palabras distintas de «pendiente» (que es el nivel del pronóstico)
+    assert est["Recuay"]["abrigo"].startswith("Faltan datos de la comunidad (") and est["Recuay"]["abrigo_pend"]
+    assert "personas afectadas" in est["Recuay"]["abrigo"] and "pendiente" not in est["Recuay"]["abrigo"]
     assert "0" not in est["Recuay"]["abrigo"]
+    # con la cantidad por persona, la cifra se explica: personas × frazadas por persona
+    pp = rt.frazadas_por_persona(est_ini)
+    con = {e["nombre"]: e for e in rt.estaciones(prio, LIMA, 0, 24, "real", calc, pp)}
+    assert con["Huaraz"]["abrigo"] == "60 frazadas (60 personas × 1)"
+    est_ini[ui.clave_ficha(NOMBRES.index("Huaraz"), "zona_fria")] = True
+    est_ini[ui.clave_frazada_local(NOMBRES.index("Huaraz"))] = 1.5
+    calc2 = ui.calcular_todo(est_ini, NOMBRES)
+    hz = next(e for e in rt.estaciones(prio, LIMA, 0, 24, "real", calc2, rt.frazadas_por_persona(est_ini))
+              if e["nombre"] == "Huaraz")
+    assert hz["abrigo"] == "90 frazadas (60 personas × 1,5)"
+    est_ini[ui.clave_ficha(NOMBRES.index("Huaraz"), "zona_fria")] = False
+    est_ini[ui.clave_frazada_local(NOMBRES.index("Huaraz"))] = None
     # dato inválido: pendiente, con el motivo
     est_ini[ui.clave_ficha(NOMBRES.index("Caraz"), "afectadas")] = -3
     calc = ui.calcular_todo(est_ini, NOMBRES)
@@ -74,12 +89,30 @@ def test_abrigo_por_estacion_nunca_es_cero_si_falta_el_dato():
 def test_conteo_y_cierre_de_la_ruta():
     est = rt.estaciones(_prio(), LIMA, 0, 24, "real")
     assert rt.conteo_niveles(est) == {"ROJO": 1, "ÁMBAR": 1, "VERDE": 0, "PENDIENTE": 1}
-    assert rt.frase_conteo(est) == "1 en rojo, 1 en ámbar, 0 en verde y 1 pendiente"
+    assert rt.frase_conteo(est) == "1 en rojo, 1 en ámbar, 0 en verde y 1 sin datos de pronóstico"
     c = rt.cierre_abrigo(ui.calcular_todo(ui.estado_inicial(), NOMBRES))
     assert c["faltante"] == "98 (al menos)" and c["incompleto"] and "Recuay" in c["nota"]
     est_inv = ui.estado_inicial()
     est_inv[ui.clave_inv("comprometido", rc.FRAZADA)] = -1
     assert rt.cierre_abrigo(ui.calcular_todo(est_inv, NOMBRES)) is None
+
+
+def test_cifras_en_espanol_y_frases_iguales_que_el_pdf():
+    from climanchu import report as rp
+    assert rt.es_num("Helada -0.1 °C a las 07:00 (±0.8 °C y ±5.4 km/h)") == "Helada −0,1 °C a las 07:00 (±0,8 °C y ±5,4 km/h)"
+    for args in ((5, 4, 4, 6), (0, 0, 0, 6), (1, 1, 0, 6)):
+        assert rt.frase_cambios_conteo(*args) == rp.frase_cambios(*args)
+    prio = _prio()
+    prio["real"]["24"][0]["c"] = [{"cn": True, "cp": True}, {"cn": False, "cp": True}, {"cn": False, "cp": False}]
+    assert rt.frase_cambios(prio, 0) == "2 de 3 comunidades cambian de nivel o de puesto (1 de nivel, 2 de puesto)"
+
+
+def test_requerido_aclara_cuanto_es_para_rojo_y_ambar():
+    calc = ui.calcular_todo(ui.estado_inicial(), NOMBRES)
+    est = rt.estaciones(_prio(), LIMA, 0, 24, "real", calc)   # Caraz rojo, Huaraz ámbar, Recuay pendiente
+    total, sin = rt.requerido_rojo_ambar(est)
+    assert total == 50 + 60 and sin == []
+    assert rt.frase_requerido(calc, est) == "258 (mín.) para las 6 comunidades (110 para las que están en rojo o ámbar)"
 
 
 def test_ediciones_legibles():
@@ -110,6 +143,8 @@ def test_url_mcp_respaldo_y_nunca_inventa_dominio():
     assert ag.url_mcp(None, None) == (None, "sin_configurar")
     assert ag.comando_claude_code("https://x.org/mcp") == "claude mcp add --transport http climanchu https://x.org/mcp"
     assert len(ag.HERRAMIENTAS) == 5 and len(ag.EJEMPLOS) >= 2
+    assert ag.es_local("http://localhost:8599/mcp") and ag.es_local("http://127.0.0.1/mcp")
+    assert not ag.es_local("https://clima.ejemplo.org/mcp") and not ag.es_local("")
 
 
 # ----------------------------------------------------------------------------- contraste AA
@@ -187,8 +222,8 @@ def test_inicio_tiene_mapa_intacto_y_tres_primeras(app):
     h = _html(app)
     assert h.count('class="cm-card ') == 3
     assert "Chavín de Huántar" in h                                     # 1.ª en la demostración (24 h desde la 1.ª hora)
-    iframes = app.get("iframe")
-    assert len(iframes) == 1
+    iframes = [f for f in app.get("iframe") if "cm-cierra-menu" not in f.proto.srcdoc]
+    assert len(iframes) == 1                                            # el mapa (el otro es el cierre del menú móvil)
     # el mismo HTML de siempre, con los datos del pronóstico en caché (no se recalcula al cambiar de página)
     assert iframes[0].proto.srcdoc == render_html(cx.pronostico("demo", "-")[0])
 
@@ -227,3 +262,72 @@ def test_agentes_muestra_la_url_sin_llamar_al_servidor(app, monkeypatch):
     assert "https://clima.ejemplo.org/mcp" in codigos
     assert ag.comando_claude_code("https://clima.ejemplo.org/mcp") in codigos
     assert "/oauth/apps" in _html(app)
+
+
+def test_agentes_avisa_si_la_direccion_es_local_y_no_afirma_que_ya_funciona(app, monkeypatch):
+    monkeypatch.delenv("CLIMANCHU_PUBLIC_URL", raising=False)
+    monkeypatch.setattr(ag, "url_mcp", lambda *_: ("http://localhost:8501/mcp", "peticion"))
+    ir(app, "agentes")
+    h = _html(app)
+    assert "localhost solo sirve para pruebas en tu equipo" in h
+    assert "el servidor de agentes debe estar desplegado" in h
+    assert "botón de copiar del recuadro" not in h and "icono de copiar" in h
+
+
+def test_en_vivo_fallido_vuelve_a_demostracion_con_aviso_en_espanol(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+
+    from app import contexto as cx
+    real = cx.pronostico
+
+    def falla_en_vivo(modo, hora):
+        if modo == "vivo":
+            raise RuntimeError("429 Client Error: Too Many Requests")
+        return real(modo, hora)
+    monkeypatch.setattr(cx, "pronostico", falla_en_vivo)
+    at = AppTest.from_file(str(ROOT / "app" / "app.py"), default_timeout=180)
+    at.run()
+    at.button_group(key="modo").set_value("En vivo").run()
+    assert not at.exception
+    assert at.button_group(key="modo").value == "Demostración"           # el conmutador no miente
+    avisos = [w.value for w in at.warning]
+    assert avisos == [cx.AVISO_VIVO] and "Too Many Requests" not in " ".join(avisos)
+    assert any("Too Many Requests" in c.value for c in at.code)            # el detalle, dentro del desplegable
+    assert [e.label for e in at.expander if e.label == "Detalle técnico"]
+    h = _html(at)
+    assert "Datos de demostración" in h and "GFS" not in h.split("cm-fuente")[1].split("title=")[0]
+    at.button(key="cm_aviso_vivo_ok").click().run()
+    assert not at.warning
+
+
+def test_fuente_sin_jerga_en_el_texto_visible():
+    h = styles.source_html("demo", "17 jul 07:00 → 19 jul 2024 06:00 (hora de Lima)", 6)
+    visible = h.split(">", 1)[1]
+    import re
+    texto = re.sub(r'title="[^"]*"', "", h)
+    texto = re.sub(r"<[^>]+>", "", texto)
+    assert "GFS" not in texto and "reto" not in texto and "modelo" not in texto
+    assert "ejemplo real de julio 2024" in texto and "no es el pronóstico de hoy" in texto
+    assert "GFS" in h                                                     # lo técnico queda en el tooltip
+    assert visible
+
+
+def test_arranque_con_python_m_no_rompe_por_import_circular():
+    """`python -m streamlit run app/app.py` deja la raíz en sys.path y Streamlit antepone app/: antes rompía."""
+    import subprocess
+    codigo = (
+        "import sys\n"
+        f"sys.path[0:1] = [{str(ROOT / 'app')!r}, {str(ROOT)!r}]\n"
+        f"src = open({str(ROOT / 'app' / 'app.py')!r}, encoding='utf-8').read()\n"
+        "pre = src.split('st.set_page_config')[0]\n"
+        f"g = {{'__file__': {str(ROOT / 'app' / 'app.py')!r}, '__name__': '__main__'}}\n"
+        "exec(compile(pre, 'app.py', 'exec'), g)\n"
+        "print('OK', g['cx'].__name__, sys.path[0])\n")
+    r = subprocess.run([sys.executable, "-c", codigo], cwd="/", capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, r.stderr[-800:]
+    assert f"OK app.contexto {ROOT}" in r.stdout
+
+
+def test_el_menu_movil_se_cierra_al_navegar():
+    assert "stSidebarCollapseButton" in styles.CIERRA_MENU_JS and "innerWidth < 768" in styles.CIERRA_MENU_JS
+    assert 'iframe[srcdoc*="cm-cierra-menu"]' in styles.CSS              # el iframe auxiliar no ocupa espacio

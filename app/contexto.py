@@ -73,19 +73,34 @@ class Datos:
 
 
 def obtener_datos(modo_txt: str) -> Datos:
-    """Pronóstico del modo elegido (de la caché si ya existe). En vivo sin red: avisa y usa la demostración."""
+    """Pronóstico del modo elegido (de la caché si ya existe).
+
+    En vivo sin red o sin cuota: devuelve la demostración y deja en `aviso` el detalle técnico del fallo (la página
+    lo muestra en un desplegable y devuelve el conmutador a «Demostración»).
+    """
     aviso = None
     if modo_txt == "En vivo":
         try:
             r = pronostico("vivo", time.strftime("%Y%m%d%H", time.gmtime()))
         except Exception as e:  # sin red, cuota agotada (429), datos incompletos…
-            aviso = ("No se pudo obtener el pronóstico en vivo (sin conexión o cuota diaria de Open-Meteo agotada). "
-                     "Se muestran los DATOS DE DEMOSTRACIÓN. Vuelve a intentarlo más tarde. "
-                     f"Detalle técnico: {e}")
+            aviso = f"{type(e).__name__}: {e}"
             r = pronostico("demo", "-")
     else:
         r = pronostico("demo", "-")
     return Datos(*r, aviso=aviso)
+
+
+AVISO_VIVO = ("No se pudo traer el pronóstico de hoy (el servicio está saturado o no hay conexión). "
+              "Te mostramos un ejemplo real de julio 2024.")
+K_FALLO_VIVO = "cm_fallo_vivo"      # detalle técnico del último fallo de «En vivo» (se muestra en un desplegable)
+K_VOLVER_DEMO = "cm_volver_demo"    # pide devolver el conmutador a «Demostración» antes de dibujarlo
+
+
+def preparar_modo() -> None:
+    """Antes de dibujar el conmutador: si «En vivo» falló en la ejecución anterior, vuelve a «Demostración»."""
+    ss = st.session_state
+    if ss.pop(K_VOLVER_DEMO, False):
+        ss[K_MODO] = MODOS[0]
 
 
 def persistir_estado() -> None:

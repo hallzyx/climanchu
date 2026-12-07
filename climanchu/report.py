@@ -61,6 +61,7 @@ class DatosInforme:
     errores_recursos: dict[str, str] = field(default_factory=dict)
     recursos_editados: bool = False             # el usuario modificó las fichas/inventario de demostración
     error_inventario: str | None = None         # motivo legible si el inventario es inválido
+    frazadas_por_persona: dict = field(default_factory=dict)   # {comunidad: frazadas por persona usadas} (solo texto)
 
 
 @dataclass
@@ -89,8 +90,20 @@ def _menos(texto: str) -> str:
     return re.sub(r"(?<![\w])-(?=\d)", "−", texto)
 
 
+def _es(texto: str) -> str:
+    """Cifras en español: coma decimal y signo menos tipográfico ('-0.1 °C' -> '−0,1 °C'). Horas intactas."""
+    return _menos(re.sub(r"(?<=\d)\.(?=\d)", ",", texto))
+
+
 def _num(x, dec: int = 1, vacio: str = "—") -> str:
-    return vacio if x is None else f"{x:.{dec}f}".replace("-", "−")
+    return vacio if x is None else f"{x:.{dec}f}".replace("-", "−").replace(".", ",")
+
+
+def frase_cambios(n_alguno: int, n_nivel: int, n_puesto: int, n: int) -> str:
+    """Misma frase que la app (app/ruta.py): '5 de 6 comunidades cambian de nivel o de puesto (4 de nivel, 4 de puesto)'."""
+    if n_alguno == 0:
+        return f"Ninguna de las {n} comunidades cambia de nivel ni de puesto"
+    return f"{n_alguno} de {n} comunidades cambian de nivel o de puesto ({n_nivel} de nivel, {n_puesto} de puesto)"
 
 
 def _ent(n, vacio: str = "—") -> str:
@@ -140,7 +153,7 @@ def construir_informe(d: DatosInforme) -> Informe:
         notas += e.avisos
         prioridad.append({
             "puesto": it["posicion"], "comunidad": e.nombre, "nivel": e.nivel,
-            "nivel_txt": NOMBRE_NIVEL[e.nivel], "motivo": _menos(e.motivo),
+            "nivel_txt": NOMBRE_NIVEL[e.nivel], "motivo": _es(e.motivo),
             "t_min": _num(e.t_min_c), "sensacion": _num(e.sensacion_min_c), "viento": _num(e.viento_max_kmh, 0),
             "global": NOMBRE_NIVEL_CORTO[glob[e.nombre].nivel], "notas": "; ".join(notas),
         })
@@ -150,19 +163,21 @@ def construir_informe(d: DatosInforme) -> Informe:
     cuenta = {k: sum(1 for e in d.evaluaciones if e.nivel == k) for k in (ex.ROJO, ex.AMBAR, ex.VERDE, ex.PENDIENTE)}
     primero = orden[0]["evaluacion"] if orden else None
     resumen = [f"{n} comunidades evaluadas en la ventana indicada: {cuenta[ex.ROJO]} en rojo, "
-               f"{cuenta[ex.AMBAR]} en ámbar, {cuenta[ex.VERDE]} en verde y {cuenta[ex.PENDIENTE]} pendientes de verificación."]
+               f"{cuenta[ex.AMBAR]} en ámbar, {cuenta[ex.VERDE]} en verde y {cuenta[ex.PENDIENTE]} sin datos de pronóstico (pendientes de verificación)."]
     if primero is not None:
         resumen.append(f"Primera en la lista de revisión: {primero.nombre} ({NOMBRE_NIVEL_CORTO[primero.nivel]}). "
-                       f"{_menos(primero.motivo)}.")
+                       f"{_es(primero.motivo)}.")
     n_cambian = sum(1 for c in cambios_d if c["cambia_nivel"] or c["cambia_posicion"])
-    resumen.append(f"Con el modelo de 3 km cambian de nivel o de puesto {n_cambian} de {n} comunidades respecto del "
-                   "pronóstico global de 27 km.")
+    n_nivel = sum(1 for c in cambios_d if c["cambia_nivel"])
+    n_puesto = sum(1 for c in cambios_d if c["cambia_posicion"])
+    resumen.append(f"Frente al pronóstico global de 27 km, con el modelo de 3 km: "
+                   f"{frase_cambios(n_cambian, n_nivel, n_puesto, n)}.")
     pend_clima = [e.nombre for e in d.evaluaciones if e.nivel == ex.PENDIENTE]
     if pend_clima:
         resumen.append("Sin datos meteorológicos suficientes (verificar): " + ", ".join(pend_clima) + ".")
 
     # --- qué cambia
-    cambios = [_menos(f"{c['nombre']}: {c['texto']}") for c in cambios_d if c["texto"]]
+    cambios = [_es(f"{c['nombre']}: {c['texto']}") for c in cambios_d if c["texto"]]
     vacio = ("Con las reglas actuales, el nivel y el orden de revisión de todas las comunidades coinciden con los del "
              "pronóstico global en esta ventana.")
 
@@ -174,10 +189,14 @@ def construir_informe(d: DatosInforme) -> Informe:
         recursos_filas.append({
             "comunidad": r.nombre, "estado": r.estado, "personas": _ent(r.personas, "no registrado"),
             "alojamiento": rc.ETIQUETAS_ALOJAMIENTO.get(f.alojamiento, "—") if f else "—",
-            "bienes": {b: ("sin calcular" if r.requerido.get(b) is None and r.estado == "completo" else
-                            "pendiente" if r.requerido.get(b) is None else _ent(r.requerido[b])) for b in rc.BIENES},
+            "bienes": {b: ("sin calcular" if r.requerido.get(b) is None and r.personas is not None else
+                            "faltan datos" if r.requerido.get(b) is None else _ent(r.requerido[b])) for b in rc.BIENES},
             "pendientes": ", ".join(r.pendientes) + (f" ({d.errores_recursos[r.nombre]})" if r.nombre in d.errores_recursos else ""),
         })
+    for fila, r in zip(recursos_filas, d.requerimientos):
+        pp = d.frazadas_por_persona.get(r.nombre)
+        if pp is not None and r.personas is not None and r.requerido.get(rc.FRAZADA) is not None:
+            fila["bienes"][rc.FRAZADA] += f" ({_ent(r.personas)} pers. × {_es(f'{float(pp):g}')})"
     # El total del requerimiento NO depende del inventario: se calcula aunque el inventario sea inválido.
     tot = d.faltantes or rc.calcular_faltantes(d.requerimientos, {}, {})
     total = {b: ("sin calcular" if tot[b].requerido is None else
@@ -192,7 +211,7 @@ def construir_informe(d: DatosInforme) -> Informe:
             if f.requerido is None:
                 obs.append("sin cantidad por persona: ingresarla para calcular")
             if f.incompleto and f.requerido is not None:      # sin requerido, "mínimo conocido" no tiene sentido
-                obs.append("mínimo conocido; pendientes: " + ", ".join(f.comunidades_pendientes))
+                obs.append("mínimo conocido; faltan datos de: " + ", ".join(f.comunidades_pendientes))
             if f.exceso_comprometido:
                 obs.append(f"lo comprometido supera lo disponible en {_ent(f.exceso_comprometido)}")
             faltantes_filas.append({
@@ -202,15 +221,15 @@ def construir_informe(d: DatosInforme) -> Informe:
                 "cobertura": _cobertura(f.cobertura), "obs": "; ".join(obs),
             })
     for r in d.requerimientos:
-        notas += [f"{r.nombre}: {a}" for a in r.avisos if "Zona fría" in a]
+        notas += [_es(f"{r.nombre}: {a}") for a in r.avisos if "Zona fría" in a]
     for nm, msg in d.errores_recursos.items():
-        notas.append(f"{nm}: dato inválido ({msg}); queda pendiente de verificación.")
+        notas.append(f"{nm}: dato inválido ({msg}); faltan datos: no se calcula hasta corregirlo.")
 
     limitaciones = [
         "La priorización mide solo la exposición exterior al frío y al viento prevista; no mide vulnerabilidad, "
         "estado del alojamiento ni necesidades reales de las personas.",
-        f"El modelo tiene un margen de error (≈ ±{ex.SIGMA_T_C} °C en temperatura y ±{ex.SIGMA_VIENTO_KMH / 3.6:.1f} m/s en "
-        "viento en validación); una celda de 3 km no representa una vivienda o albergue concretos.",
+        f"El modelo tiene un margen de error (≈ ±{_num(ex.SIGMA_T_C)} °C en temperatura y ±{_num(ex.SIGMA_VIENTO_KMH)} km/h "
+        f"(≈ {_num(ex.SIGMA_VIENTO_KMH / 3.6)} m/s) en viento en validación); una celda de 3 km no representa una vivienda o albergue concretos.",
         "Los umbrales de nivel (helada ≤ 0 °C, frío ≤ 4 °C, viento ≥ 25 km/h, sensación crítica ≤ −5 °C) son criterios "
         "propuestos por el equipo y deben validarse con especialistas antes de un uso operativo.",
         "Las cantidades de referencia de bienes (INDECI, Anexo N.º 06) están pendientes de confirmar con la normativa vigente.",
@@ -328,8 +347,8 @@ def informe_a_pdf(inf: Informe) -> bytes:
     anchos = [W * x for x in (0.05, 0.11, 0.13, 0.30, 0.06, 0.07, 0.07, 0.08, 0.13)]
     story.append(tabla(["Puesto", "Comunidad", "Nivel", "Motivo", "T mín. (°C)", "Sensación mín. (°C)",
                         "Viento máx. (km/h)", "Nivel global 27 km", "Notas"], filas, anchos, extra))
-    story.append(Paragraph("El color del nivel va siempre acompañado de su nombre; ‘pendiente’ significa que falta información "
-                           "y hay que verificarla, no que no exista riesgo.", st("n", fontSize=7, leading=9, spaceBefore=2)))
+    story.append(Paragraph("El color del nivel va siempre acompañado de su nombre; ‘pendiente’ significa que faltan horas de "
+                           "pronóstico y hay que verificar, no que no exista riesgo.", st("n", fontSize=7, leading=9, spaceBefore=2)))
 
     story.append(Paragraph("2. Qué cambia al usar el modelo de 3 km frente al pronóstico global de 27 km", s_h))
     story += ([Paragraph("• " + esc(c), s_p) for c in inf.cambios] if inf.cambios else [Paragraph(esc(inf.cambios_vacio), s_p)])
@@ -339,12 +358,12 @@ def informe_a_pdf(inf: Informe) -> bytes:
         story += [banner(b, colors.HexColor("#a8322d")), Spacer(1, 3)]
     filas = []
     for r in inf.recursos_filas:
-        filas.append([P(r["comunidad"], s_cb), P("COMPLETO" if r["estado"] == "completo" else "PENDIENTE DE VERIFICACIÓN", s_cb),
+        filas.append([P(r["comunidad"], s_cb), P("COMPLETO" if r["estado"] == "completo" else "FALTAN DATOS", s_cb),
                       P(r["personas"]), P(r["alojamiento"])] + [P(r["bienes"][b]) for b in rc.BIENES] + [P(r["pendientes"])])
     if inf.recursos_total:
         filas.append([P("TOTAL", s_cb), P(""), P(""), P("")] + [P(inf.recursos_total[b], s_cb) for b in rc.BIENES] + [P("")])
-    anchos = [W * x for x in (0.12, 0.13, 0.07, 0.15, 0.09, 0.07, 0.08, 0.08, 0.21)]
-    story.append(tabla(["Comunidad", "Estado", "Personas", "Alojamiento"] + [rc.ETIQUETAS[b] for b in rc.BIENES] + ["Pendiente de verificación"],
+    anchos = [W * x for x in (0.12, 0.11, 0.07, 0.14, 0.13, 0.07, 0.08, 0.08, 0.20)]
+    story.append(tabla(["Comunidad", "Estado", "Personas", "Alojamiento"] + [rc.ETIQUETAS[b] for b in rc.BIENES] + ["Datos que faltan"],
                        filas, anchos))
     story += [Paragraph("• " + esc(n), s_p) for n in inf.notas_recursos]
 
@@ -356,7 +375,7 @@ def informe_a_pdf(inf: Informe) -> bytes:
         bloque4.append(tabla(["Bien", "Requerido", "Disponible", "Comprometido", "Neto", "Faltante", "Cobertura", "Observación"],
                              filas, anchos))
         bloque4.append(Paragraph("Faltante = requerido − neto (disponible − comprometido), nunca negativo. ‘Mínimo conocido’: hay "
-                                 "comunidades pendientes que no se cuentan como cero. Este cuadro documenta la necesidad para "
+                                 "comunidades a las que les faltan datos y no se cuentan como cero. Este cuadro documenta la necesidad para "
                                  "revisarla y confirmarla; no reparte bienes.", st("n2", fontSize=7, leading=9, spaceBefore=2)))
     else:
         motivo = f" Motivo: {inf.error_inventario}." if inf.error_inventario else ""

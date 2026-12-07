@@ -18,10 +18,32 @@ import sys
 from pathlib import Path
 
 import streamlit as st
+import streamlit.components.v1 as components
 
 ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
+
+
+def _preparar_ruta_de_imports() -> None:
+    """La raíz del repo debe ir PRIMERA en sys.path y la carpeta app/ no debe estar.
+
+    Streamlit antepone la carpeta del script (app/). Con `python -m streamlit` la raíz ya está en sys.path, así que
+    no se volvía a anteponer y `import app` encontraba este archivo (app/app.py) en lugar del paquete: import circular.
+    """
+    aqui = ROOT / "app"
+
+    def _misma(p: str, q: Path) -> bool:
+        try:
+            return Path(p or ".").resolve() == q
+        except OSError:
+            return False
+    sys.path[:] = [p for p in sys.path if not _misma(p, aqui) and not _misma(p, ROOT)]
     sys.path.insert(0, str(ROOT))
+    m = sys.modules.get("app")
+    if m is not None and not hasattr(m, "__path__"):      # se cargó app/app.py como módulo "app": descartarlo
+        del sys.modules["app"]
+
+
+_preparar_ruta_de_imports()
 
 from app import contexto as cx  # noqa: E402
 from app import recursos_view, styles  # noqa: E402
@@ -32,21 +54,34 @@ st.set_page_config(page_title="Climanchu · Cordillera Blanca 3 km", page_icon="
 st.markdown(styles.FONTS + styles.CSS, unsafe_allow_html=True)
 cx.persistir_estado()
 
-# ----------------------------------------------------------------------------- barra común
+# ----------------------------------------------------------------------------- barra común (igual en todas las páginas)
+cx.preparar_modo()
 with st.container(key="cm_barra", horizontal=True, vertical_alignment="center", horizontal_alignment="distribute"):
     st.markdown(styles.marca_html(), unsafe_allow_html=True)
     zona_fuente = st.container(width="content")
     with st.container(key="cm_modo", width="content"):
         modo_txt = st.segmented_control(
             "Pronóstico", cx.MODOS, key=cx.K_MODO, default=cx.MODOS[0], required=True, label_visibility="collapsed",
-            help="Demostración: datos GFS reales del reto (julio 2024), sin internet. "
-                 "En vivo: descarga el GFS actual de Open-Meteo.") or cx.MODOS[0]
+            help="Demostración: un ejemplo real de julio 2024, funciona sin internet. "
+                 "En vivo: trae el pronóstico de hoy (necesita internet).") or cx.MODOS[0]
 
-with st.spinner("Calculando el pronóstico de 3 km con el modelo… (solo la primera vez, ≈7 s)"):
+with st.spinner("Preparando el pronóstico detallado… (solo la primera vez, unos segundos)"):
     datos = cx.obtener_datos(modo_txt)
+if datos.aviso:                                   # «En vivo» falló: volver a «Demostración» y explicarlo
+    st.session_state[cx.K_FALLO_VIVO] = datos.aviso
+    st.session_state[cx.K_VOLVER_DEMO] = True
+    st.rerun()
 zona_fuente.markdown(styles.source_html(datos.fuente, datos.rango, datos.segundos), unsafe_allow_html=True)
-if datos.aviso:
-    st.warning(datos.aviso)
+if st.session_state.get(cx.K_FALLO_VIVO):
+    with st.container(key="cm_aviso_vivo"):
+        st.warning(cx.AVISO_VIVO, icon=":material/cloud_off:")
+        c1, c2 = st.columns([4, 1], vertical_alignment="center")
+        with c1:
+            with st.expander("Detalle técnico"):
+                st.code(st.session_state[cx.K_FALLO_VIVO], language=None, wrap_lines=True)
+        with c2:
+            st.button("Entendido", key="cm_aviso_vivo_ok", use_container_width=True,
+                      on_click=lambda: st.session_state.pop(cx.K_FALLO_VIVO, None))
 
 
 # ----------------------------------------------------------------------------- páginas
@@ -72,3 +107,5 @@ PAGINAS.update({
 st.navigation(list(PAGINAS.values()), position="top").run()
 
 st.markdown(styles.footer_html(), unsafe_allow_html=True)
+# En móvil la navegación vive en el menú lateral: se cierra solo al elegir una página (Streamlit no lo hace).
+components.html(styles.CIERRA_MENU_JS, height=0)

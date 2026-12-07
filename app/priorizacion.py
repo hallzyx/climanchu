@@ -83,7 +83,8 @@ def _comparar(evs_m, evs_g) -> list[dict]:
             cn, cp = e.nivel != g.nivel, pos_m[e.nombre] != pos_g[e.nombre]
             txt = ""
             if cn:
-                txt = f"El pronóstico global lo clasificaría '{g.nivel}'; Climanchu 3 km lo clasifica '{e.nivel}'."
+                txt = (f"El pronóstico global lo clasificaría '{g.nivel}' ({ex.razon_nivel(g)}); "
+                       f"Climanchu 3 km lo clasifica '{e.nivel}' ({ex.razon_nivel(e)}).")
             elif cp:
                 txt = f"Mismo nivel, pero pasa del puesto {pos_g[e.nombre]} (global) al {pos_m[e.nombre]} (Climanchu)."
             out.append({"nombre": e.nombre, "nivel_modelo": e.nivel, "nivel_global": g.nivel,

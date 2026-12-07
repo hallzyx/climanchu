@@ -10,13 +10,19 @@ NIVELES = (
     (0, "Revisar primero: helada prevista o frío y viento fuertes en la ventana."),
     (1, "Vigilar: frío o viento cerca de los umbrales; confirmar en campo."),
     (2, "Sin exposición destacada en la ventana. No es una garantía."),
-    (3, "Pendiente de verificación: faltan datos (menos de 6 horas válidas). <b>Nunca significa «sin riesgo»</b>."),
+    (3, "Pendiente: faltan horas de pronóstico (menos de 6 válidas) y hay que verificar. <b>Nunca significa «sin "
+        "riesgo»</b>. No confundir con «Faltan datos de la comunidad» (ficha incompleta en Recursos)."),
 )
 
 
 def _c(x) -> str:
     """Número con coma decimal y signo menos tipográfico (−5, 0,8)."""
     return f"{x:g}".replace(".", ",").replace("-", "−")
+
+
+def _nombre(k: int) -> str:
+    n = rt.NIVEL_TXT[k][0]
+    return "ÁMBAR (amarillo)" if n == "ÁMBAR" else n
 
 
 def render(d: cx.Datos) -> None:
@@ -31,8 +37,17 @@ def render(d: cx.Datos) -> None:
        '<li><b>Informe:</b> revisa el resumen y descarga el PDF.</li></ol>')
 
     md('<h2 class="cm-h2">Los niveles: color, símbolo y texto</h2><div class="cm-ley">'
-       + "".join(f'<div>{styles.nivel_html(rt.CLASE_NIVEL[k], rt.NIVEL_TXT[k][1], rt.NIVEL_TXT[k][0])}<br>{t}</div>'
+       + "".join(f'<div>{styles.nivel_html(rt.CLASE_NIVEL[k], rt.NIVEL_TXT[k][1], _nombre(k))}<br>{t}</div>'
                  for k, t in NIVELES) + "</div>")
+
+    md('<h2 class="cm-h2">Palabras que aparecen en la app</h2><ul class="cm-p">'
+       + "".join(f"<li>{esc(t)}</li>" for t in styles.GLOSARIO.values())
+       + '<li>Faltan datos de la comunidad: la ficha no tiene personas o alojamiento registrados; su abrigo no se '
+         'calcula y los totales se rotulan «mínimo conocido».</li>'
+         '<li>Noche: de 18:00 a 08:59, hora de Lima (criterio de las reglas de Climanchu; por eso las 07:00 cuentan '
+         'como noche).</li>'
+         '<li>Datos de demostración: un pronóstico global real (GFS) de julio 2024, el del reto de la Hackathon IA PUCP '
+         '2026. Sirve para probar la app sin internet; no es el pronóstico de hoy.</li></ul>')
 
     md('<h2 class="cm-h2">Qué hace el modelo: de 27 km a 3 km</h2>'
        f'<div class="cm-explica">{styles.explica_svg()}<p class="cm-p" style="flex:1;min-width:220px;margin:0">'

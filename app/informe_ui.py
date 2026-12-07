@@ -14,6 +14,8 @@ from datetime import datetime, timedelta, timezone
 
 from climanchu import report as rp
 
+from climanchu.domain.recursos import FRAZADA as rc_FRAZADA
+
 from . import priorizacion as pr
 from . import recursos_ui as ru
 from .services import _DIAS, _MESES, LIMA_UTC_OFFSET_H, lima_label
@@ -99,7 +101,14 @@ def construir_datos(ctx: dict, inicio: int, largo: int, estado, simulacion: bool
         # La app no tiene carga de datos reales: aunque se editen, las fichas parten de la demostración y no están
         # verificadas (mismo criterio que `recursos_ui.etiqueta_origen`). Se mantiene el rótulo de demostración.
         recursos_son_demo=True, simulacion=bool(simulacion), errores_recursos=calc["errores"],
-        recursos_editados=ru.modificado(est), error_inventario=calc["error_inventario"])
+        recursos_editados=ru.modificado(est), error_inventario=calc["error_inventario"],
+        frazadas_por_persona=_pp_frazadas(est, nombres))
+
+
+def _pp_frazadas(est: dict, nombres: list[str]) -> dict:
+    """Frazadas por persona usadas en cada comunidad (para explicar la cifra: '70 (70 pers. × 1)')."""
+    general = ru.por_persona_desde_estado(est)
+    return {nm: ru.por_persona_comunidad(est, i, general).get(rc_FRAZADA) for i, nm in enumerate(nombres)}
 
 
 @dataclass
@@ -126,8 +135,8 @@ def resumen_contenido(ctx: dict, inicio: int, largo: int, simulacion: bool, esta
     """Frase que se muestra junto al botón: qué ventana y qué datos incluirá el informe."""
     a, b = pr.ventana(len(ctx["hl"]), max(0, min(int(inicio), len(ctx["hl"]) - 1)), largo)
     partes = [f"Ventana: {texto_ventana(ctx['times'], a, b, largo)}",
-              "Pronóstico: " + ("DEMOSTRACIÓN (GFS real del reto, julio 2024)" if ctx["fuente"] == "demo"
-                                else "GFS en vivo (Open-Meteo)"),
+              "Pronóstico: " + ("DEMOSTRACIÓN: ejemplo real de julio 2024, no es el pronóstico de hoy"
+                                if ctx["fuente"] == "demo" else "pronóstico de hoy, en vivo"),
               "Fichas e inventario: " + ru.etiqueta_origen(estado_recursos(estado))]
     if simulacion:
         partes.append(f"SIMULACIÓN DIDÁCTICA (−{pr.SIMULACION_ENFRIAR_C:g} °C): NO ES EL PRONÓSTICO")

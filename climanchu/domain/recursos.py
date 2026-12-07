@@ -118,6 +118,12 @@ def validar_ficha(f: Ficha) -> Ficha:
 
 
 # ----------------------------------------------------------------------------- requerimiento
+def _cifra(x) -> str:
+    """1 -> '1'; 1.5 -> '1,5' (solo para textos)."""
+    x = float(x)
+    return str(int(x)) if x.is_integer() else f"{x:g}".replace(".", ",")
+
+
 def campos_pendientes(f: Ficha) -> list[str]:
     pend = []
     if f.afectadas is None:
@@ -145,10 +151,12 @@ def requerimiento_comunidad(f: Ficha, por_persona: dict[str, int | None] | None 
 
     req: dict[str, int | None] = {}
     avisos: list[str] = []
+    pp_usada: dict[str, float | None] = {}
     for bien in BIENES:
         pp = (por_persona or {}).get(bien)
         if pp is None:
             pp = refs.get(bien, {}).get("por_persona")
+        pp_usada[bien] = pp
         if pp is not None and pp < 0:
             raise DatoInvalido(f"{bien}: la cantidad por persona no puede ser negativa")
         if personas is None or pp is None:
@@ -157,8 +165,11 @@ def requerimiento_comunidad(f: Ficha, por_persona: dict[str, int | None] | None 
             req[bien] = math.ceil(round(personas * pp, 9))   # hacia arriba; round() evita 10.000000000000002
     if f.zona_fria and refs.get(FRAZADA, {}).get("max_zona_fria"):
         tope = refs[FRAZADA]["max_zona_fria"]
-        avisos.append(f"Zona fría: la referencia admite hasta {tope} frazadas por persona; el evaluador decide "
-                      "si corresponde reforzar según la necesidad real.")
+        pp = pp_usada.get(FRAZADA)
+        calc = "" if pp is None else f"se calcula {_cifra(pp)} frazada{'' if pp == 1 else 's'} por persona; "
+        avisos.append(f"Zona fría: {calc}la referencia permite hasta {tope} frazadas por persona en zona fría: "
+                      "ajústalo en Recursos → Inventario (o en la ficha de la comunidad). El evaluador decide "
+                      "según la necesidad real.")
     sin_ref = [ETIQUETAS[b] for b in BIENES if personas_ok and req[b] is None]
     if sin_ref:
         avisos.append("Sin cantidad por persona para: " + ", ".join(sin_ref) + ". Ingresarla para calcular.")

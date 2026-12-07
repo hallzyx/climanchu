@@ -40,7 +40,7 @@ def texto_pdf(pdf: bytes) -> str:
 
 def test_el_contenido_resume_niveles_y_primera_comunidad():
     inf = rp.construir_informe(datos())
-    assert "1 en rojo, 0 en ámbar, 1 en verde y 1 pendientes" in inf.resumen[0]
+    assert "1 en rojo, 0 en ámbar, 1 en verde y 1 sin datos de pronóstico (pendientes de verificación)" in inf.resumen[0]
     assert "Chavín de Huántar" in inf.resumen[1]
     assert [f["comunidad"] for f in inf.prioridad][0] == "Chavín de Huántar"
     assert inf.prioridad[0]["nivel"] == "rojo" and inf.prioridad[0]["puesto"] == 1
@@ -58,7 +58,7 @@ def test_lo_pendiente_nunca_se_presenta_como_cero_ni_como_sin_riesgo():
     inf = rp.construir_informe(datos())
     recuay = [f for f in inf.recursos_filas if f["comunidad"] == "Recuay"][0]
     assert recuay["estado"] == "pendiente" and recuay["personas"] == "no registrado"
-    assert recuay["bienes"][rc.FRAZADA] == "pendiente"
+    assert recuay["bienes"][rc.FRAZADA] == "faltan datos"          # ficha incompleta: nunca 0
     assert "(mínimo conocido)" in inf.recursos_total[rc.FRAZADA]
     pend = [f for f in inf.prioridad if f["nivel"] == "pendiente"][0]
     assert "pendiente" in pend["nivel_txt"].lower() and "sin riesgo" not in pend["motivo"].lower()
@@ -107,7 +107,7 @@ def test_el_pdf_es_valido_y_conserva_acentos_y_avisos():
     t = " ".join(texto_pdf(pdf).split())            # normaliza saltos de línea
     for esperado in ("Informe de revisión y recursos", "DATOS DE DEMOSTRACIÓN", "Chavín de Huántar", "Áncash",
                      "no una norma oficial", "decisión final es de la autoridad", "Prioridad de revisión",
-                     "PENDIENTE DE VERIFICACIÓN", "Faltantes frente al inventario", "Limitaciones y verificaciones pendientes"):
+                     "FALTAN DATOS", "PENDIENTE", "Faltantes frente al inventario", "Limitaciones y verificaciones pendientes"):
         assert esperado in t, esperado
     assert "°C" in t and "±" in t and "−" in t
 
@@ -133,9 +133,9 @@ def test_no_hay_lenguaje_de_orden_ni_diagnostico():
 def test_bien_sin_cantidad_por_persona_no_lista_a_todas_como_pendientes():
     inf = rp.construir_informe(datos())
     camas = [f for f in inf.faltantes_filas if f["bien"] == rc.ETIQUETAS[rc.CAMA]][0]
-    assert "sin cantidad por persona" in camas["obs"] and "pendientes:" not in camas["obs"]
+    assert "sin cantidad por persona" in camas["obs"] and "faltan datos de:" not in camas["obs"]
     frazadas = [f for f in inf.faltantes_filas if f["bien"] == rc.ETIQUETAS[rc.FRAZADA]][0]
-    assert "pendientes: Recuay" in frazadas["obs"]
+    assert "faltan datos de: Recuay" in frazadas["obs"]
 
 
 # ----------------------------------------------------------------------------- regresiones (revisión hito 5)
@@ -163,6 +163,30 @@ def test_inventario_invalido_explica_el_motivo_y_conserva_el_total():
 
 def test_signo_menos_tipografico_tambien_en_los_textos_del_dominio():
     inf = rp.construir_informe(datos())
-    assert "−3.0 °C" in inf.prioridad[0]["motivo"] and "-3.0" not in inf.prioridad[0]["motivo"]
-    assert "-3.0 °C" not in " ".join(inf.resumen) and "−3.0 °C" in " ".join(inf.resumen)
+    # signo menos tipográfico y coma decimal (español) también en los textos que vienen del dominio
+    assert "−3,0 °C" in inf.prioridad[0]["motivo"] and "-3.0" not in inf.prioridad[0]["motivo"]
+    assert "-3.0 °C" not in " ".join(inf.resumen) and "−3,0 °C" in " ".join(inf.resumen)
     assert rp._menos("entre -2.5 y 3 °C, 10-12 h, x-y") == "entre −2.5 y 3 °C, 10-12 h, x-y"   # guiones normales intactos
+
+
+def test_es_coma_decimal_sin_tocar_horas():
+    assert rp._es("Helada -0.1 °C a las 06:00 (±0.8 °C y ±5.4 km/h), 10-12 h") == \
+        "Helada −0,1 °C a las 06:00 (±0,8 °C y ±5,4 km/h), 10-12 h"
+    assert rp._num(-3.04) == "−3,0" and rp._num(None) == "—"
+
+
+def test_frase_de_cambios_con_desglose():
+    assert rp.frase_cambios(5, 4, 4, 6) == "5 de 6 comunidades cambian de nivel o de puesto (4 de nivel, 4 de puesto)"
+    assert rp.frase_cambios(0, 0, 0, 6).startswith("Ninguna de las 6")
+
+
+def test_frazadas_explican_personas_por_cantidad_y_la_nota_de_zona_fria_es_coherente():
+    d = datos()
+    d.frazadas_por_persona = {r.nombre: 1 for r in d.requerimientos}
+    inf = rp.construir_informe(d)
+    con = [f for f in inf.recursos_filas if f["bienes"][rc.FRAZADA][0].isdigit()]
+    assert con and all("pers. × 1)" in f["bienes"][rc.FRAZADA] for f in con)
+    assert all("contradic" not in n for n in inf.notas_recursos)
+    for n in inf.notas_recursos:
+        if "Zona fría" in n:
+            assert "se calcula 1 frazada por persona" in n and "hasta 3 frazadas por persona" in n
