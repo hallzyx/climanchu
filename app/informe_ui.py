@@ -98,7 +98,8 @@ def construir_datos(ctx: dict, inicio: int, largo: int, estado, simulacion: bool
         faltantes=calc["faltantes"],
         # La app no tiene carga de datos reales: aunque se editen, las fichas parten de la demostración y no están
         # verificadas (mismo criterio que `recursos_ui.etiqueta_origen`). Se mantiene el rótulo de demostración.
-        recursos_son_demo=True, simulacion=bool(simulacion), errores_recursos=calc["errores"])
+        recursos_son_demo=True, simulacion=bool(simulacion), errores_recursos=calc["errores"],
+        recursos_editados=ru.modificado(est), error_inventario=calc["error_inventario"])
 
 
 @dataclass

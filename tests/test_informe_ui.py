@@ -152,3 +152,24 @@ def test_ventana_casi_al_final_del_pronostico_no_rompe(demo):
     r = iu.preparar_informe(ctx, 44, 24, ru.estado_inicial(), False, AHORA)      # quedan 4 h: todo pendiente
     assert r.error is None and "solo 4 h de 24 h" in r.ventana
     assert "0 en rojo, 0 en ámbar, 0 en verde y 6 pendientes" in texto_pdf(r.pdf).replace("\n", " ")
+
+
+def test_ediciones_se_rotulan_como_datos_editados_sin_verificar(demo):
+    _, ctx = demo
+    est = ru.estado_inicial()
+    sin = iu.preparar_informe(ctx, 0, 24, est, False, AHORA)
+    assert "DATOS DE DEMOSTRACIÓN (ficticios)" in " ".join(texto_pdf(sin.pdf).split())
+    est[ru.clave_ficha(ru.nombres_demo().index("Huaraz"), "afectadas")] = 200
+    con = iu.preparar_informe(ctx, 0, 24, est, False, AHORA)
+    t = " ".join(texto_pdf(con.pdf).split())
+    assert "DATOS EDITADOS POR EL USUARIO" in t and "DATOS DE DEMOSTRACIÓN (ficticios)" not in t
+
+
+def test_inventario_invalido_en_la_app_explica_el_motivo(demo):
+    _, ctx = demo
+    est = ru.estado_inicial()
+    est[ru.clave_inv("disponible", rc.FRAZADA)] = -3
+    r = iu.preparar_informe(ctx, 0, 24, est, False, AHORA)
+    assert r.error is None
+    t = " ".join(texto_pdf(r.pdf).split())
+    assert "No se pudo calcular el inventario" in t and "Motivo:" in t

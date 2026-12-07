@@ -7,7 +7,7 @@ sobre la Cordillera Blanca (Áncash), usando el modelo entrenado para la Hackath
 
 ```bash
 pip install -r requirements.txt              # (torch CPU: ver el comentario del archivo)
-python -m pytest -q tests                    # 133 pruebas deben pasar
+python -m pytest -q tests                    # 138 pruebas deben pasar
 python -m climanchu.forecast --demo          # sin internet, con datos GFS reales del reto
 python -m climanchu.forecast                 # GFS en vivo de Open-Meteo (necesita internet)
 ```
@@ -16,7 +16,7 @@ python -m climanchu.forecast                 # GFS en vivo de Open-Meteo (necesi
 
 ```bash
 pip install -r requirements.txt              # incluye streamlit==1.68.0
-python -m pytest -q tests                    # 133 pruebas
+python -m pytest -q tests                    # 138 pruebas
 streamlit run app/app.py                     # desde la raíz del proyecto; abre http://localhost:8501
 ```
 

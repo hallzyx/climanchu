@@ -96,7 +96,8 @@ def test_faltantes_none_no_rompe():
     d = datos()
     d.faltantes = None
     inf = rp.construir_informe(d)
-    assert inf.faltantes_filas == [] and inf.recursos_total is None
+    assert inf.faltantes_filas == []
+    assert inf.recursos_total is not None and "(mínimo conocido)" in inf.recursos_total[rc.FRAZADA]   # el total no depende del inventario
     assert rp.informe_a_pdf(inf).startswith(b"%PDF")
 
 
@@ -135,3 +136,33 @@ def test_bien_sin_cantidad_por_persona_no_lista_a_todas_como_pendientes():
     assert "sin cantidad por persona" in camas["obs"] and "pendientes:" not in camas["obs"]
     frazadas = [f for f in inf.faltantes_filas if f["bien"] == rc.ETIQUETAS[rc.FRAZADA]][0]
     assert "pendientes: Recuay" in frazadas["obs"]
+
+
+# ----------------------------------------------------------------------------- regresiones (revisión hito 5)
+def test_datos_editados_se_rotulan_distinto_de_la_demostracion_pura():
+    d = datos()
+    d.recursos_editados = True
+    inf = rp.construir_informe(d)
+    assert rp.BANNER_RECURSOS_EDITADOS in inf.banners and rp.BANNER_DEMO_RECURSOS not in inf.banners
+    assert inf.banner_recursos == rp.BANNER_RECURSOS_EDITADOS
+    t = " ".join(texto_pdf(rp.informe_a_pdf(inf)).split())
+    assert "DATOS EDITADOS POR EL USUARIO" in t and "sin verificar" in t
+    assert rp.construir_informe(datos()).banner_recursos == rp.BANNER_DEMO_RECURSOS
+    limpio = rp.construir_informe(datos(fuente="open-meteo", recursos_demo=False))
+    assert limpio.banner_recursos is None
+
+
+def test_inventario_invalido_explica_el_motivo_y_conserva_el_total():
+    d = datos()
+    d.faltantes = None
+    d.error_inventario = "disponible de frazadas: no puede ser negativo"
+    t = " ".join(texto_pdf(rp.generar_pdf(d)).split())
+    assert "Motivo: disponible de frazadas: no puede ser negativo" in t
+    assert "(mínimo conocido)" in t                                    # sigue apareciendo el total del requerimiento
+
+
+def test_signo_menos_tipografico_tambien_en_los_textos_del_dominio():
+    inf = rp.construir_informe(datos())
+    assert "−3.0 °C" in inf.prioridad[0]["motivo"] and "-3.0" not in inf.prioridad[0]["motivo"]
+    assert "-3.0 °C" not in " ".join(inf.resumen) and "−3.0 °C" in " ".join(inf.resumen)
+    assert rp._menos("entre -2.5 y 3 °C, 10-12 h, x-y") == "entre −2.5 y 3 °C, 10-12 h, x-y"   # guiones normales intactos

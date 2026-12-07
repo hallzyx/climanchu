@@ -12,6 +12,7 @@ demostración o de simulación se rotulan de forma destacada.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
@@ -35,6 +36,8 @@ AVISO_PIE = ("Estimación meteorológica de ~3 km. No sustituye a SENAMHI, a la 
              "decisiones de las autoridades.")
 BANNER_DEMO = "DATOS DE DEMOSTRACIÓN: GFS real del reto (julio de 2024); no es el clima de hoy."
 BANNER_DEMO_RECURSOS = "DATOS DE DEMOSTRACIÓN (ficticios): las fichas y el inventario no son datos reales."
+BANNER_RECURSOS_EDITADOS = ("DATOS EDITADOS POR EL USUARIO sobre una demostración: fichas e inventario sin verificar; "
+                            "no son datos oficiales ni validados en campo.")
 BANNER_SIMULACION = "SIMULACIÓN DIDÁCTICA: temperaturas reducidas artificialmente. NO ES EL PRONÓSTICO."
 
 NOMBRE_NIVEL = {ex.ROJO: "ROJO · revisar primero", ex.AMBAR: "ÁMBAR · vigilar", ex.VERDE: "VERDE · sin exposición destacada",
@@ -56,6 +59,8 @@ class DatosInforme:
     recursos_son_demo: bool = True
     simulacion: bool = False
     errores_recursos: dict[str, str] = field(default_factory=dict)
+    recursos_editados: bool = False             # el usuario modificó las fichas/inventario de demostración
+    error_inventario: str | None = None         # motivo legible si el inventario es inválido
 
 
 @dataclass
@@ -64,6 +69,8 @@ class Informe:
     subtitulo: str
     meta: list[tuple[str, str]]
     banners: list[str]
+    banner_recursos: str | None
+    error_inventario: str | None
     avisos: list[str]
     resumen: list[str]
     prioridad: list[dict]                      # filas de la tabla de prioridad
@@ -77,6 +84,11 @@ class Informe:
 
 
 # ----------------------------------------------------------------------------- formato
+def _menos(texto: str) -> str:
+    """Usa el signo menos tipográfico (−) delante de cifras, igual que las tablas."""
+    return re.sub(r"(?<![\w])-(?=\d)", "−", texto)
+
+
 def _num(x, dec: int = 1, vacio: str = "—") -> str:
     return vacio if x is None else f"{x:.{dec}f}".replace("-", "−")
 
@@ -108,8 +120,13 @@ def construir_informe(d: DatosInforme) -> Informe:
         banners.append(BANNER_SIMULACION)
     if d.fuente == "demo":
         banners.append(BANNER_DEMO)
-    if d.recursos_son_demo:
-        banners.append(BANNER_DEMO_RECURSOS)
+    banner_recursos = None
+    if d.recursos_editados:
+        banner_recursos = BANNER_RECURSOS_EDITADOS
+    elif d.recursos_son_demo:
+        banner_recursos = BANNER_DEMO_RECURSOS
+    if banner_recursos:
+        banners.append(banner_recursos)
 
     # --- prioridad
     prioridad = []
@@ -123,7 +140,7 @@ def construir_informe(d: DatosInforme) -> Informe:
         notas += e.avisos
         prioridad.append({
             "puesto": it["posicion"], "comunidad": e.nombre, "nivel": e.nivel,
-            "nivel_txt": NOMBRE_NIVEL[e.nivel], "motivo": e.motivo,
+            "nivel_txt": NOMBRE_NIVEL[e.nivel], "motivo": _menos(e.motivo),
             "t_min": _num(e.t_min_c), "sensacion": _num(e.sensacion_min_c), "viento": _num(e.viento_max_kmh, 0),
             "global": NOMBRE_NIVEL_CORTO[glob[e.nombre].nivel], "notas": "; ".join(notas),
         })
@@ -136,7 +153,7 @@ def construir_informe(d: DatosInforme) -> Informe:
                f"{cuenta[ex.AMBAR]} en ámbar, {cuenta[ex.VERDE]} en verde y {cuenta[ex.PENDIENTE]} pendientes de verificación."]
     if primero is not None:
         resumen.append(f"Primera en la lista de revisión: {primero.nombre} ({NOMBRE_NIVEL_CORTO[primero.nivel]}). "
-                       f"{primero.motivo}.")
+                       f"{_menos(primero.motivo)}.")
     n_cambian = sum(1 for c in cambios_d if c["cambia_nivel"] or c["cambia_posicion"])
     resumen.append(f"Con el modelo de 3 km cambian de nivel o de puesto {n_cambian} de {n} comunidades respecto del "
                    "pronóstico global de 27 km.")
@@ -145,7 +162,7 @@ def construir_informe(d: DatosInforme) -> Informe:
         resumen.append("Sin datos meteorológicos suficientes (verificar): " + ", ".join(pend_clima) + ".")
 
     # --- qué cambia
-    cambios = [f"{c['nombre']}: {c['texto']}" for c in cambios_d if c["texto"]]
+    cambios = [_menos(f"{c['nombre']}: {c['texto']}") for c in cambios_d if c["texto"]]
     vacio = ("Con las reglas actuales, el nivel y el orden de revisión de todas las comunidades coinciden con los del "
              "pronóstico global en esta ventana.")
 
@@ -161,11 +178,11 @@ def construir_informe(d: DatosInforme) -> Informe:
                             "pendiente" if r.requerido.get(b) is None else _ent(r.requerido[b])) for b in rc.BIENES},
             "pendientes": ", ".join(r.pendientes) + (f" ({d.errores_recursos[r.nombre]})" if r.nombre in d.errores_recursos else ""),
         })
-    total = None
-    if d.faltantes:
-        total = {b: ("sin calcular" if d.faltantes[b].requerido is None else
-                      _ent(d.faltantes[b].requerido) + (" (mínimo conocido)" if d.faltantes[b].incompleto else ""))
-                 for b in rc.BIENES}
+    # El total del requerimiento NO depende del inventario: se calcula aunque el inventario sea inválido.
+    tot = d.faltantes or rc.calcular_faltantes(d.requerimientos, {}, {})
+    total = {b: ("sin calcular" if tot[b].requerido is None else
+                 _ent(tot[b].requerido) + (" (mínimo conocido)" if tot[b].incompleto else ""))
+             for b in rc.BIENES} if d.requerimientos else None
     faltantes_filas = []
     notas = []
     if d.faltantes:
@@ -207,7 +224,8 @@ def construir_informe(d: DatosInforme) -> Informe:
     return Informe(
         titulo="Climanchu · Informe de revisión y recursos",
         subtitulo="Inteligencia meteorológica localizada para la planificación de ayuda humanitaria · Cordillera Blanca, Áncash",
-        meta=meta, banners=banners, avisos=[AVISO_PRIORIDAD, AVISO_RECURSOS], resumen=resumen, prioridad=prioridad,
+        meta=meta, banners=banners, banner_recursos=banner_recursos, error_inventario=d.error_inventario,
+        avisos=[AVISO_PRIORIDAD, AVISO_RECURSOS], resumen=resumen, prioridad=prioridad,
         cambios=cambios, cambios_vacio=vacio, recursos_filas=recursos_filas, recursos_total=total,
         faltantes_filas=faltantes_filas, notas_recursos=notas, limitaciones=limitaciones)
 
@@ -317,7 +335,7 @@ def informe_a_pdf(inf: Informe) -> bytes:
     story += ([Paragraph("• " + esc(c), s_p) for c in inf.cambios] if inf.cambios else [Paragraph(esc(inf.cambios_vacio), s_p)])
 
     story.append(Paragraph("3. Requerimiento preliminar de abrigo", s_h))
-    for b in ([BANNER_DEMO_RECURSOS] if BANNER_DEMO_RECURSOS in inf.banners else []):
+    for b in ([inf.banner_recursos] if inf.banner_recursos else []):
         story += [banner(b, colors.HexColor("#a8322d")), Spacer(1, 3)]
     filas = []
     for r in inf.recursos_filas:
@@ -341,7 +359,8 @@ def informe_a_pdf(inf: Informe) -> bytes:
                                  "comunidades pendientes que no se cuentan como cero. Este cuadro documenta la necesidad para "
                                  "revisarla y confirmarla; no reparte bienes.", st("n2", fontSize=7, leading=9, spaceBefore=2)))
     else:
-        bloque4.append(Paragraph("No se pudo calcular el inventario: revisar los datos de inventario ingresados.", s_p))
+        motivo = f" Motivo: {inf.error_inventario}." if inf.error_inventario else ""
+        bloque4.append(Paragraph(esc("No se pudo calcular el inventario: revisar los datos de inventario ingresados." + motivo), s_p))
     story.append(KeepTogether(bloque4))   # encabezado y tabla no se separan entre páginas
 
     story.append(KeepTogether([Paragraph("5. Limitaciones y verificaciones pendientes", s_h)]
