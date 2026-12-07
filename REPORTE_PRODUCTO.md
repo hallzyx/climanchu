@@ -115,7 +115,8 @@ Open-Meteo (GFS, 17×13 puntos)  ──►  caché en disco  ──►  Climanch
 - **`climanchu/application/`**: casos de uso compartidos (series por comunidad, prioridad, servicio de pronóstico), sin Streamlit ni MCP.
 - **`climanchu/agent/`**: **interfaz para agentes** (servidor MCP de solo lectura). Expone la prioridad de revisión, la comparación con el
   pronóstico global, el pronóstico por comunidad y la calculadora de abrigo, con autenticación OAuth 2.x/OIDC o clave de API y
-  proveedores de inicio de sesión intercambiables (agregar otro emisor es configuración). Ver `docs/AGENTES.md`.
+  proveedores de inicio de sesión intercambiables (agregar otro emisor es configuración). Incluye un **servidor de autorización OAuth 2.1 de un
+  solo dueño** embebido (login con contraseña y consentimiento por conector, tokens guardados solo como hash, detección de reuso). Ver `docs/AGENTES.md`.
 - **Pruebas:** más de cien pruebas automáticas (orientación de grillas GFS/WRF, conversión del viento, reglas de nivel, datos
   faltantes, faltantes de inventario, contenido del PDF).
 - **Convención clave:** en el GFS la fila 0 es el **norte**; en la salida de 3 km y en el relieve, la fila 0 es el **sur**. Está
@@ -149,7 +150,7 @@ agregadas por comunidad (sin datos personales); y el sistema no asigna ni entreg
   u orden de evacuación se sigue el protocolo oficial sin esperar a Climanchu.
 - **El puntaje de Kaggle público es el 30 % del test**; el resultado final puede variar.
 - **La interfaz para agentes** está probada con pruebas automáticas (más de cien casos de autenticación y de servidor, y un proceso real), pero
-  **no con Claude.ai ni con un servidor de autorización real**; el flujo OAuth completo depende de configurar ese servidor (ver `docs/AGENTES.md`).
+  **no con Claude.ai ni con Claude Code reales**: el flujo OAuth se verificó con un cliente simulado y un proceso real de punta a punta (ver `docs/AGENTES.md`).
   Es de solo lectura, falla cerrado sin autenticación y mantiene los avisos y la semántica de «pendiente», pero **un agente podría
   presentar mal una recomendación**: por eso cada respuesta incluye sus avisos y sus instrucciones piden presentarla como sugerencia de revisión.
 

@@ -240,12 +240,14 @@ Notas:
 ## Interfaz para agentes (servidor MCP)
 
 Un servidor **MCP de solo lectura** expone la prioridad de revisión, la comparación con el pronóstico global, el pronóstico por
-comunidad y la calculadora de abrigo a asistentes y agentes de IA, con autenticación **OAuth 2.x/OIDC** o **clave de API**
-y proveedores de inicio de sesión intercambiables (agregar otro es configuración).
+comunidad y la calculadora de abrigo a asistentes y agentes de IA. Trae su **propio inicio de sesión OAuth 2.1 de un solo dueño**
+(página de login con tu contraseña y consentimiento por conector, para conectar Claude pegando solo la URL `/mcp`), además de
+clave de API y verificación de tokens de un servidor externo; los proveedores son intercambiables (agregar otro es configuración).
 
 ```bash
 python -m climanchu.agent stdio                      # agente local, sin red ni autenticación
 python -m climanchu.agent keys new --label mi-agente # clave de API (se muestra una sola vez)
+python -m climanchu.agent owner hash-password        # hash de tu contraseña para el login OAuth propio
 python -m climanchu.agent http                       # HTTP con autenticación (falla cerrado si no hay proveedores)
 ```
 Despliegue como segundo servicio en Dokploy: `docker-compose.agentes.yml`. **Documentación, configuración, seguridad y lo que no

@@ -1,13 +1,15 @@
 # Climanchu para agentes (servidor MCP)
 
 Un **servidor MCP de solo lectura** que expone las reglas de Climanchu a asistentes y agentes de IA (Claude, u otros
-clientes compatibles con MCP), con autenticación **OAuth 2.x/OIDC** o **clave de API**, y con una arquitectura en la que
-agregar otro método de inicio de sesión (por ejemplo, otro emisor como el de OpenAI) es configuración, no código nuevo.
+clientes compatibles con MCP). Tiene **inicio de sesión propio con OAuth 2.1** (una página de tu propio servicio, con tu
+contraseña y una pantalla de consentimiento por conector), clave de API y verificación de tokens de un servidor de
+autorización externo. Agregar otro método de inicio de sesión es configuración, no código nuevo.
 
-> **Estado de verificación (léelo antes de desplegar).** El servidor, la validación de tokens y los rechazos están probados
-> con pruebas automáticas y con un proceso real. **No se probó contra Claude.ai ni contra un servidor de autorización real**
-> (Keycloak, Auth0, etc.): el flujo OAuth completo depende de cómo configures ese servidor y de requisitos de cada cliente que
-> debes confirmar en su documentación vigente. Ver «Lo que no se probó».
+> **Estado de verificación (léelo antes de desplegar).** El servidor, el servidor de autorización de un solo dueño, la
+> validación de tokens y los rechazos están probados con pruebas automáticas, con un cliente OAuth simulado y con un
+> **proceso real** de punta a punta. **No se probó con Claude.ai ni con Claude Code reales**: los pasos de la sección
+> «Conectar Claude» siguen el estándar de MCP y la documentación del propio equipo, y debes confirmarlos en la interfaz
+> vigente. Ver «Lo que no se probó».
 
 ## Qué expone
 
@@ -27,109 +29,144 @@ Recurso: `climanchu://metodologia` (cómo se definen los niveles y sus límites)
 *revisión*, no una orden; «pendiente» significa «verificar», nunca «sin riesgo»; «verde» es «sin exposición destacada»; con
 fuente de demostración los datos son de julio de 2024; y la decisión final es de la autoridad.
 
-## Cómo conectarse
+## Conectar Claude (OAuth con tu propio inicio de sesión)
 
-**1. Agente local (sin red, sin autenticación): transporte stdio**
+1. Despliega el servicio con el proveedor `oauth_server` configurado (ver «Configurar al dueño»).
+2. En Claude (web o escritorio): *Ajustes → Conectores → Añadir conector personalizado*, y pega la URL **`https://mcp.tu-dominio.com/mcp`**.
+3. Claude recibe un 401 con la dirección de los metadatos, descubre que el servidor de autorización es **tu propio dominio**,
+   se registra solo (registro dinámico de clientes) y te redirige a `https://mcp.tu-dominio.com/oauth/consent?...`.
+4. Esa página te pide **tu contraseña** (solo la primera vez por sesión) y luego una pantalla de **consentimiento**: qué
+   aplicación se conecta, **a dónde volverá** y que será de **solo lectura**. Pulsas *Aprobar*.
+5. Claude vuelve con el acceso. No pegas ninguna clave.
 
+**Gestión:** en `https://mcp.tu-dominio.com/oauth/apps` ves las aplicaciones conectadas, revocas una o todas y cierras sesión.
+Desde la terminal: `python -m climanchu.agent owner revoke-all --db /ruta/oauth.db`.
+
+Con Claude Code (confirma la sintaxis con `claude mcp add --help`):
+```bash
+claude mcp add --transport http climanchu https://mcp.tu-dominio.com/mcp        # luego autentica con /mcp (OAuth)
+claude mcp add --transport http climanchu https://mcp.tu-dominio.com/mcp --header "Authorization: Bearer clm_..."   # con clave de API
+```
+
+## Otros modos de conexión
+
+**Agente local (sin red ni autenticación): stdio**
 ```bash
 python -m climanchu.agent stdio
 ```
-Para Claude Desktop (u otro cliente de escritorio), el bloque de configuración habitual es:
 ```json
 { "mcpServers": { "climanchu": { "command": "python", "args": ["-m", "climanchu.agent", "stdio"], "cwd": "/ruta/a/climanchu" } } }
 ```
 
-**2. Servidor remoto con clave de API** (lo más simple)
+**Clave de API** (para agentes que no usan OAuth):
 ```bash
 python -m climanchu.agent keys new --label mi-agente     # muestra la clave UNA vez y el hash para la configuración
 ```
 Pon el hash en el servidor (`CLIMANCHU_AUTH_APIKEY_KEYS=mi-agente:<sha256>`) y usa la clave como `Authorization: Bearer clm_...`.
-Con Claude Code, algo como (confirma la sintaxis con `claude mcp add --help`):
+
+## Configurar al dueño (servidor de autorización embebido)
+
+Un solo dueño: quien despliega Climanchu. No hay cuentas ni registro.
+
 ```bash
-claude mcp add --transport http climanchu https://mcp.tu-dominio.com/mcp --header "Authorization: Bearer clm_..."
+python -m climanchu.agent owner hash-password        # pide la contraseña (12-128 caracteres) y muestra SOLO su hash
+python -c "import secrets; print(secrets.token_urlsafe(32))"      # secreto de sesión
 ```
 
-**3. Servidor remoto con OAuth** (para conectores como los de Claude.ai): el cliente descubre el servidor de autorización
-a partir de `/.well-known/oauth-protected-resource/mcp`, inicia sesión allí y envía el token. Requiere un servidor de
-autorización externo (ver abajo).
+Variables del servicio (en Dokploy, pestaña *Environment*; usa los valores tal cual, sin comillas):
+```
+CLIMANCHU_PUBLIC_URL=https://mcp.tu-dominio.com
+CLIMANCHU_AUTH_PROVIDERS=dueno
+CLIMANCHU_AUTH_DUENO_KIND=oauth_server
+CLIMANCHU_AUTH_DUENO_PASSWORD_HASH=scrypt:32768:8:1:...
+CLIMANCHU_AUTH_DUENO_SESSION_SECRET=<el secreto generado>
+CLIMANCHU_AUTH_DUENO_DB=/data/oauth.db        # el compose ya monta un volumen en /data
+```
+El hash usa el formato `scrypt:n:r:p:sal:hash` **sin `$`**: Compose y los archivos `.env` interpretan `$nombre` como una variable y
+corromperían un hash con `$` en silencio. La contraseña nunca se guarda ni se escribe en la configuración.
 
 ## Arquitectura de autenticación
 
 ```
-Cliente (Claude, otro agente) ── Bearer ──►  BearerAuthMiddleware  ── Principal ──►  Servidor MCP ──► AgentTools ──► application ──► domain
+Cliente (Claude, otro agente) ── Bearer ──►  BearerAuthMiddleware ── Principal ──►  Servidor MCP ──► AgentTools ──► application ──► domain
                                                     │
-                                      CompositeVerifier ──► [ proveedor "claude" (jwt) · proveedor "openai" (jwt) · proveedor "apikey" ... ]
+                                      CompositeVerifier ──► [ oauth_server "dueno" · jwt "claude" · jwt "openai" · api_key "apikey" ... ]
+                                                    │
+                       rutas públicas aportadas por los proveedores: /authorize /token /register /revoke /oauth/*
 ```
 
-- **Este servidor no emite tokens ni guarda contraseñas.** Es un *servidor de recursos* (RFC 9728): publica dónde está el
-  servidor de autorización y verifica los tokens que éste emite.
-- Cada método de inicio de sesión es un **proveedor** (`AuthProvider`) registrado por *tipo* (`jwt`, `api_key`). Se activan por
-  nombre en la configuración y se prueban en orden. Los metadatos publicados listan **todos** los emisores activos.
-- **Agregar otro login mañana:**
-  - *Otro emisor OAuth/OIDC* (p. ej. el de OpenAI): es **otra instancia del tipo `jwt`** con su propio emisor; no hay código nuevo.
-  - *Un mecanismo distinto* (p. ej. introspección de tokens opacos): subclase de `AuthProvider` + `@register_kind("nombre")`
-    en `climanchu/agent/auth/registry.py`. El servidor y las herramientas no cambian.
+Cada método de inicio de sesión es un **proveedor** (`AuthProvider`) de un *tipo* registrado, que se activa por nombre:
 
-### Configuración (variables de entorno)
+| Tipo | Qué hace | Cuándo usarlo |
+|---|---|---|
+| `oauth_server` | **Servidor de autorización propio de un solo dueño**: registro dinámico de clientes, login con contraseña, consentimiento, código + PKCE, tokens opacos con solo su hash en SQLite, refresco con rotación y revocación | Lo que quieres para Claude sin depender de nadie más |
+| `jwt` | Verifica tokens JWT de un servidor de autorización **externo** (Keycloak, Auth0, Authentik…) | Si ya tienes un servidor de login y quieres reutilizarlo |
+| `api_key` | Claves estáticas (solo hashes) | Scripts, Claude Code con `--header`, pruebas |
+
+**Agregar otro login mañana** (por ejemplo, el de OpenAI):
+- *Otro emisor OAuth/OIDC externo:* **otra instancia del tipo `jwt`** con su emisor; no hay código nuevo. Los metadatos listan todos los emisores activos.
+- *Otro cliente que se conecta a tu servidor de autorización propio* (p. ej. ChatGPT): ya funciona sin cambios, porque el registro de clientes
+  es dinámico y estándar.
+- *Un mecanismo distinto* (p. ej. introspección de tokens opacos): subclase de `AuthProvider` + `@register_kind("nombre")` en
+  `climanchu/agent/auth/registry.py`. Un proveedor puede aportar sus propias rutas (`routes()`) y rutas públicas (`public_prefixes()`).
+
+### Variables de entorno
 
 | Variable | Significado |
 |---|---|
-| `CLIMANCHU_PUBLIC_URL` | URL pública del servidor, p. ej. `https://mcp.tu-dominio.com` (sin ruta). **Obligatoria con autenticación**; debe ser https |
-| `CLIMANCHU_AUTH_PROVIDERS` | Nombres de las instancias activas, separados por comas (`apikey,claude,openai`). **Si está vacía, el servidor no arranca** |
-| `CLIMANCHU_AUTH_<NOMBRE>_KIND` | `jwt` (por defecto) o `api_key` |
-| `CLIMANCHU_AUTH_<NOMBRE>_ISSUER` | (jwt) emisor del servidor de autorización; se compara **exacto** con el `iss` del token |
-| `CLIMANCHU_AUTH_<NOMBRE>_AUDIENCE` | (jwt) audiencia esperada; por defecto la URL del recurso (`<PUBLIC_URL>/mcp`) |
-| `CLIMANCHU_AUTH_<NOMBRE>_JWKS_URL` | (jwt) opcional; si falta se descubre desde el emisor |
-| `CLIMANCHU_AUTH_<NOMBRE>_ALGORITHMS` | (jwt) por defecto `RS256,ES256`. Solo se aceptan asimétricos |
-| `CLIMANCHU_AUTH_<NOMBRE>_KEYS` | (api_key) `etiqueta:sha256hex[,otra:sha256hex]` |
+| `CLIMANCHU_PUBLIC_URL` | URL pública del servidor (sin ruta), p. ej. `https://mcp.tu-dominio.com`. **Obligatoria con autenticación**; https |
+| `CLIMANCHU_AUTH_PROVIDERS` | Nombres de las instancias activas, separados por comas. **Si está vacía, el servidor no arranca** |
+| `CLIMANCHU_AUTH_<NOMBRE>_KIND` | `jwt` (por defecto), `api_key` u `oauth_server` |
+| `…_PASSWORD_HASH`, `…_SESSION_SECRET`, `…_DB` | (`oauth_server`) hash de la contraseña, secreto de sesión (≥ 16 caracteres) y ruta de la base SQLite |
+| `…_ISSUER`, `…_AUDIENCE`, `…_JWKS_URL`, `…_ALGORITHMS` | (`jwt`) emisor (comparado **exacto**), audiencia (por defecto `<PUBLIC_URL>/mcp`), JWKS opcional y algoritmos (por defecto `RS256,ES256`; solo asimétricos) |
+| `…_KEYS` | (`api_key`) `etiqueta:sha256hex[,otra:sha256hex]` |
 | `CLIMANCHU_REQUIRED_SCOPE` | scope exigido (por defecto `climanchu:read`; vacío = no exigir) |
 | `CLIMANCHU_SOURCE` | `demo` (por defecto) o `live` |
 | `CLIMANCHU_RATE_LIMIT_PER_MIN` | solicitudes por minuto por identidad (por defecto 60) |
 
-Ejemplo con una clave de API y un emisor OAuth:
-```
-CLIMANCHU_PUBLIC_URL=https://mcp.tu-dominio.com
-CLIMANCHU_AUTH_PROVIDERS=apikey,claude
-CLIMANCHU_AUTH_APIKEY_KIND=api_key
-CLIMANCHU_AUTH_APIKEY_KEYS=mi-agente:3f9c...e1
-CLIMANCHU_AUTH_CLAUDE_ISSUER=https://idp.tu-dominio.com/realms/climanchu
-```
-
-### Qué debe cumplir el servidor de autorización (OAuth)
-Para que el flujo funcione, el servidor de autorización que elijas debe:
-1. emitir **tokens de acceso JWT** firmados con un algoritmo asimétrico y publicar su **JWKS**;
-2. poner en el claim **`aud` la URL de este recurso** (`<PUBLIC_URL>/mcp`); en muchos servidores esto exige un *audience mapper*
-   o el soporte de *resource indicators* (RFC 8707). Si el `aud` no coincide, el token se rechaza;
-3. incluir `exp`, `iss` y, si exigimos scope, el scope `climanchu:read` (o desactivar la exigencia con `CLIMANCHU_REQUIRED_SCOPE=`);
-4. permitir que el cliente se registre (registro dinámico de clientes o un cliente preconfigurado) y autorizar sus URL de retorno.
-Los requisitos exactos de cada cliente (Claude, otros) cambian: **confírmalos en su documentación vigente**.
-
 ## Seguridad: lo que está implementado
 
+**Servidor de autorización de un solo dueño**
+- **Contraseña** con scrypt (parámetros acotados al verificar), comparación de tiempo constante; **bloqueo** global de 15 min tras 5 intentos fallidos.
+- **Sesión** en cookie firmada (HMAC) `HttpOnly`, `Secure`, `SameSite=Lax`, de 12 h, ligada a la contraseña: cambiarla invalida todas las sesiones.
+- **CSRF**: token por formulario ligado a la sesión y a la solicitud, más verificación de `Origin`/`Referer` en cada POST.
+- **Consentimiento obligatorio** por conector, mostrando el nombre (declarado, **no verificado**) y el **destino de retorno**.
+- **Anti-clickjacking** (`X-Frame-Options: DENY`, `frame-ancestors 'none'`), CSP estricta sin JavaScript ni recursos externos, `no-store`, y todo texto dinámico escapado.
+- **Registro de clientes**: solo redirecciones `https` (o `http` en localhost), sin fragmento ni credenciales, máx. 10 por cliente, nombre saneado (sin caracteres de control ni de dirección), tope de clientes.
+- **PKCE (S256) obligatorio**, códigos de un solo uso y 5 min, **reuso de código o de refresco ⇒ se revoca toda la familia** de tokens, refresco con rotación,
+  el refresco no amplía permisos, tokens ligados al recurso (RFC 8707), emisor idéntico en metadatos, recurso y retorno (RFC 9207).
+- **Solo hashes** de códigos y tokens en la base (SQLite con permisos `0600`); una filtración no permite reutilizarlos.
+- Revocación desde `/oauth/apps`, desde la terminal o por el endpoint estándar `/revoke`.
+
+**Servidor MCP**
 - **Falla cerrado:** en modo HTTP, sin proveedores el servidor **no arranca**; `--insecure-no-auth` solo se acepta en localhost.
-- **Claves de API:** solo se guardan **hashes** SHA-256; comparación de tiempo constante; la clave se muestra una vez.
-- **JWT:** firma, `iss` exacto, `aud`, `exp` obligatorio, `nbf`, lista blanca de algoritmos (nunca `none` ni HS*: evita la
-  confusión de algoritmos), claves del JWKS solo asimétricas, recarga del JWKS limitada (un token falso no fuerza descargas),
-  JWKS/emisor solo por https (o localhost).
-- **Solo lectura**, sin estado de sesión (modo *stateless*), sin datos personales: la calculadora usa cifras agregadas y no guarda nada.
-- **Protección contra DNS rebinding:** solo se aceptan los `Host` del dominio público y de localhost.
-- **Límite de uso por identidad**, errores esperados con mensaje claro y fallos inesperados con mensaje genérico (sin filtrar detalles).
-- **Los tokens nunca se registran** en logs ni en excepciones.
+- **JWT** (tipo `jwt`): firma, `iss` exacto, `aud`, `exp` obligatorio, `nbf`, lista blanca de algoritmos (nunca `none` ni HS*), claves del JWKS solo asimétricas.
+- **Solo lectura**, sin sesiones en el servidor MCP (*stateless*), sin datos personales: la calculadora usa cifras agregadas y no guarda nada.
+- **Protección contra DNS rebinding**, **límite de uso por identidad**, errores esperados con mensaje claro y fallos inesperados con mensaje genérico.
+- **Los tokens y las contraseñas nunca se registran** en logs ni en excepciones.
 
 ## Desplegar en Dokploy (segundo servicio)
 
-`docker-compose.agentes.yml` define el servicio `climanchu-mcp` (misma imagen, otro comando, `expose: 8765` y `dokploy-network`).
-1. Crea un servicio *Compose* nuevo con ese archivo.
-2. En *Environment*, define las variables de arriba.
-3. En *Domains*: servicio `climanchu-mcp`, puerto `8765`, tu dominio y HTTPS.
-El healthcheck usa `/health` (público y sin datos).
+`docker-compose.agentes.yml` define el servicio `climanchu-mcp` (misma imagen, otro comando, `expose: 8765`, `dokploy-network` y un
+volumen para la base de tokens). 1) Crea un servicio *Compose* nuevo con ese archivo. 2) Define las variables de arriba. 3) En *Domains*:
+servicio `climanchu-mcp`, puerto `8765`, tu dominio y HTTPS. El healthcheck usa `/health` (público y sin datos).
+**Sin el volumen**, los clientes y tokens se pierden al reiniciar y Claude tendrá que reconectarse.
 
 ## Lo que no se probó
 
-- **Claude.ai / Claude Code / otros clientes reales** conectándose (ni por OAuth ni por clave de API).
-- **Un servidor de autorización real** (la validación de JWT se probó con claves y tokens generados en las pruebas).
-- **El modo en vivo** (`CLIMANCHU_SOURCE=live`) contra la API real de Open-Meteo.
-- **El build de la imagen y el despliegue en Dokploy.**
-- **Revocación de tokens:** un JWT válido se acepta hasta su `exp`; usa tokens de corta duración. Quitar una clave de API
-  exige quitarla de la configuración y reiniciar.
-- El límite de uso está en memoria: con varias réplicas, cada una lleva su propia cuenta.
+- **Claude.ai / Claude Code / otros clientes reales** conectándose (ni por OAuth ni por clave de API). Los menús y comandos citados provienen del
+  estándar y de la documentación del equipo; confírmalos en la interfaz vigente. Cada cliente puede tener requisitos propios (p. ej., cómo trata `resource` o el registro de clientes).
+- **Un servidor de autorización externo real** (el tipo `jwt` se probó con claves y tokens generados en las pruebas).
+- **El modo en vivo** (`CLIMANCHU_SOURCE=live`) contra la API real de Open-Meteo, y **el build de la imagen y el despliegue en Dokploy**.
+- **Peculiaridad del SDK:** el endpoint estándar `/revoke` exige que la petición incluya el campo `client_secret` (vacío en clientes públicos); un cliente
+  que lo omita recibirá 400. La revocación desde `/oauth/apps` no depende de esto.
+- **Denegación de servicio al login:** tras 5 intentos fallidos el login se bloquea 15 min (contador global, porque detrás de un proxy no se puede confiar en la IP).
+  Un atacante que conozca la URL podría **mantener bloqueado el inicio de sesión del dueño** repitiendo intentos, pero no entrar; las conexiones ya
+  autorizadas siguen funcionando y reiniciar el servicio reinicia el contador.
+- **Registro de clientes anónimo (por estándar):** limitado a 20 registros por hora en total, 500 clientes y 200 solicitudes de conexión en curso; un abuso
+  sostenido podría impedir *nuevas* conexiones temporalmente, no acceder a tus datos.
+- **El identificador de la solicitud** (`request=...`) aparece en la URL de la pantalla de consentimiento y por tanto en los registros de acceso del
+  servidor; es de un solo uso, vence a los 10 minutos y no sirve sin tu contraseña.
+- **Límites de diseño:** un solo dueño; los clientes registrados dinámicamente son anónimos hasta que apruebas (por eso la pantalla de consentimiento
+  es la defensa principal, y hay un tope de clientes); el bloqueo de login y el límite de uso están en memoria (se reinician con el proceso y no se
+  comparten entre réplicas); un JWT externo válido se acepta hasta su `exp`.
