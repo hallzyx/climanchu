@@ -5,3 +5,5 @@ requests==2.34.2
 pytest==9.1.1        # solo para las pruebas
 # Interfaz (hito 2)
 streamlit==1.68.0
+reportlab==5.0.1     # informe en PDF
+pypdf==6.17.0        # solo para las pruebas del PDF
