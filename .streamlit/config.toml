@@ -1,0 +1,14 @@
+[server]
+# Sirve app/static/ en /app/static/ (respaldo local de Three.js si la CDN no responde)
+enableStaticServing = true
+headless = true
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "dark"
+backgroundColor = "#0b0f17"
+secondaryBackgroundColor = "#182030"
+textColor = "#eef2f7"
+primaryColor = "#5fa83a"

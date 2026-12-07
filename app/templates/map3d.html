@@ -1,0 +1,772 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b0f17; --panel:#182030; --panel2:#202a3d; --hi:#3d4a63; --lo:#05070b;
+  --text:#eef2f7; --muted:#aab5c8; --gold:#ffcc33; --grass:#5fa83a; --grass2:#3f7a24;
+  --dirt:#7a5230; --dirt2:#4e341d; --ice:#8fd3ff; --snow:#eef4fa; --stone:#6b7280; --red:#ff6b5a;
+  --px:"Press Start 2P", ui-monospace, monospace; --pxs:"Silkscreen", ui-monospace, monospace;
+  --ui:"Space Grotesk", system-ui, sans-serif;
+}
+*{box-sizing:border-box; border-radius:0 !important}
+html,body{margin:0; height:100%; background:var(--bg); color:var(--text); font-family:var(--ui); font-size:13px; overflow:hidden}
+.block{background:var(--panel); border:3px solid; border-color:var(--hi) var(--lo) var(--lo) var(--hi); box-shadow:5px 5px 0 #000}
+.h{font-family:var(--px); font-size:10px; letter-spacing:.5px; color:var(--snow); margin:0 0 8px; line-height:1.5; text-shadow:2px 2px 0 #000}
+.sub{font-family:var(--pxs); font-size:11px; color:var(--muted); text-transform:uppercase}
+#app{display:grid; grid-template-columns:276px minmax(0,1fr) 330px; gap:12px; height:100vh; padding:6px 10px 10px 6px}
+/* ---------- izquierda */
+#left{display:flex; flex-direction:column; min-height:0; padding:10px}
+#list{overflow:auto; flex:1; min-height:0; padding-right:2px}
+.com{display:grid; grid-template-columns:14px 1fr auto; gap:8px; align-items:center; width:100%; text-align:left; cursor:pointer;
+  color:var(--text); background:var(--panel2); margin:0 0 7px; padding:7px 8px; font-family:var(--ui);
+  border:3px solid; border-color:var(--hi) var(--lo) var(--lo) var(--hi); box-shadow:3px 3px 0 #000}
+.com:hover{background:#29354d}
+.com.sel{border-color:var(--gold) #8a6a10 #8a6a10 var(--gold); background:#2c2a1d}
+.com .sw{width:14px; height:14px; border:2px solid #000}
+.com .nm{font-weight:700; font-size:13px; line-height:1.15}
+.com .wd{font-size:11px; color:var(--muted)}
+.com .tv{font-family:var(--ui); font-size:16px; font-weight:700}
+.hint{font-size:11px; color:var(--muted); margin-top:6px; line-height:1.35}
+/* ---------- centro */
+#center{display:flex; flex-direction:column; min-height:0; min-width:0; gap:8px}
+#bar{display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between}
+.tabs,.views{display:flex; gap:6px; flex-wrap:wrap}
+.btn{white-space:nowrap; font-family:var(--pxs); font-size:12px; font-weight:700; color:var(--text); background:#2a3447; cursor:pointer; padding:6px 10px;
+  border:3px solid; border-color:#4c5a76 #070a10 #070a10 #4c5a76; box-shadow:3px 3px 0 #000; text-transform:uppercase; line-height:1}
+.btn:hover{background:#34405a}
+.btn:active{transform:translate(2px,2px); box-shadow:1px 1px 0 #000}
+.btn.on{background:var(--grass2); border-color:#8fd86a #1f3d10 #1f3d10 #8fd86a; color:#fff; text-shadow:1px 1px 0 #000}
+.btn:focus-visible,.com:focus-visible{outline:3px solid var(--gold); outline-offset:1px}
+#stage{position:relative; flex:1; min-height:240px; overflow:hidden;
+  background:linear-gradient(#0d1422 0%, #16223a 55%, #1d2c44 100%);
+  border:3px solid; border-color:var(--hi) var(--lo) var(--lo) var(--hi); box-shadow:5px 5px 0 #000}
+#stage canvas{display:block; width:100%; height:100%; cursor:grab}
+#stage canvas:active{cursor:grabbing}
+#labels{position:absolute; inset:0; pointer-events:none; overflow:hidden}
+.lbl{position:absolute; transform:translate(-50%,-100%); pointer-events:auto; cursor:pointer; white-space:nowrap;
+  font-family:var(--ui); font-weight:700; font-size:12px; color:#111; background:var(--snow); padding:2px 6px 2px 5px;
+  border:2px solid #000; box-shadow:2px 2px 0 #000; display:flex; gap:5px; align-items:center}
+.lbl .v{font-family:var(--ui); font-size:12px; background:#111; color:#fff; padding:1px 4px}
+.lbl.sel{background:var(--gold); z-index:3}
+.cmp{position:absolute; transform:translate(-50%,-50%); font-family:var(--pxs); font-weight:700; font-size:13px; color:var(--snow); background:#0f1522; border:2px solid #000; padding:1px 5px; pointer-events:none}
+.ov{position:absolute; background:rgba(16,22,34,.92); border:3px solid; border-color:var(--hi) var(--lo) var(--lo) var(--hi); box-shadow:4px 4px 0 #000; padding:8px 10px}
+#cmpbox{left:8px; top:8px; width:min(300px, calc(100% - 16px)); padding:6px 8px}
+#views{right:8px; top:8px; display:flex; gap:5px; padding:5px}
+#views .btn{font-size:10.5px; padding:5px 7px}
+#cmprow{display:flex; align-items:center; gap:6px; margin:4px 0 3px}
+#cmprow .end{font-family:var(--pxs); font-size:11px; font-weight:700; white-space:nowrap}
+#cmpstat{font-size:10.5px; color:var(--muted); line-height:1.35}
+#cmpstat b{color:var(--text)}
+#legend{left:8px; bottom:8px; width:min(290px, calc(100% - 16px)); padding:6px 9px}
+#legbar{display:flex; height:14px; border:2px solid #000; margin:5px 0 3px}
+#legbar span{flex:1}
+#legticks{display:flex; justify-content:space-between; font-family:var(--pxs); font-size:11px; color:var(--muted)}
+#legnote{font-size:10.5px; color:var(--muted); margin-top:3px}
+#demo{background:#5a1f12; border:3px solid; border-color:#ff9a6a #2a0d06 #2a0d06 #ff9a6a; font-family:var(--pxs); font-weight:700; font-size:11px; line-height:1.25; color:#fff; padding:4px 7px; white-space:nowrap}
+#demo small{font-family:var(--ui); font-weight:400; font-size:10.5px; display:block; color:#ffd9c9}
+#note{right:8px; bottom:8px; max-width:260px; transition:opacity .3s; font-size:10.5px; color:var(--muted); line-height:1.35; padding:6px 8px}
+#tip{position:absolute; pointer-events:none; display:none; z-index:10; min-width:170px; padding:8px 10px; font-size:12px; line-height:1.45;
+  background:#0f1522; border:3px solid; border-color:var(--ice) #1b3c55 #1b3c55 var(--ice); box-shadow:4px 4px 0 #000}
+#tip .t{font-family:var(--px); font-size:9px; color:var(--ice); margin-bottom:4px}
+#tip b{font-family:var(--ui); font-size:13px}
+#err{position:absolute; inset:0; display:none; align-items:center; justify-content:center; text-align:center; padding:30px; color:var(--snow); font-size:14px}
+/* ---------- tiempo */
+#time{display:flex; align-items:center; gap:10px; padding:7px 10px}
+#play{width:42px; height:34px; font-family:var(--px); font-size:11px}
+#hlabel{font-family:var(--pxs); font-size:13px; font-weight:700; white-space:nowrap; min-width:190px}
+#hlabel small{display:block; font-family:var(--ui); font-weight:400; font-size:11px; color:var(--muted)}
+input[type=range]{-webkit-appearance:none; appearance:none; background:transparent; flex:1; height:26px; margin:0; cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:12px; background:repeating-linear-gradient(90deg,#2f3a50 0 10px,#26304a 10px 20px); border:3px solid; border-color:var(--lo) var(--hi) var(--hi) var(--lo)}
+input[type=range]::-moz-range-track{height:8px; background:#2f3a50; border:3px solid; border-color:var(--lo) var(--hi) var(--hi) var(--lo)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:18px; height:24px; margin-top:-9px; background:var(--grass); border:3px solid; border-color:#b6f08f #1f3d10 #1f3d10 #b6f08f; box-shadow:2px 2px 0 #000}
+input[type=range]::-moz-range-thumb{width:14px; height:20px; background:var(--grass); border:3px solid #1f3d10; box-shadow:2px 2px 0 #000}
+#mix::-webkit-slider-thumb{background:var(--ice); border-color:#e6f7ff #24506e #24506e #e6f7ff}
+/* ---------- derecha */
+#right{padding:10px; overflow:auto; min-height:0}
+#fname{font-family:var(--px); font-size:13px; color:var(--gold); line-height:1.4; text-shadow:2px 2px 0 #000; margin:2px 0 4px}
+#fmeta{font-size:11px; color:var(--muted); margin-bottom:8px}
+.kpis{display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:10px}
+.kpi{background:var(--panel2); padding:6px 8px; border:3px solid; border-color:var(--hi) var(--lo) var(--lo) var(--hi)}
+.kpi .k{font-family:var(--pxs); font-size:10.5px; color:var(--muted); text-transform:uppercase}
+.kpi .v{font-family:var(--ui); font-size:17px; white-space:nowrap; font-weight:700; margin-top:2px}
+.sec{font-family:var(--pxs); font-size:11.5px; font-weight:700; color:var(--ice); margin:10px 0 4px; text-transform:uppercase}
+canvas.chart{width:100%; height:92px; display:block; background:#0f1522; border:3px solid; border-color:var(--lo) var(--hi) var(--hi) var(--lo); cursor:pointer}
+.ckey{font-size:10.5px; color:var(--muted); margin:3px 0 0}
+.cbar{display:grid; grid-template-columns:92px 1fr 74px; gap:6px; align-items:center; margin:5px 0; font-size:11.5px}
+.cbar .track{height:16px; background:#0f1522; border:2px solid #000; position:relative}
+.cbar .fill{position:absolute; top:0; bottom:0; left:0}
+.cbar .val{font-family:var(--ui); font-weight:700; font-size:13px; text-align:right; white-space:nowrap}
+.delta{font-size:11.5px; color:var(--muted); line-height:1.4; margin-top:4px}
+.delta b{color:var(--gold)}
+::-webkit-scrollbar{width:10px} ::-webkit-scrollbar-track{background:#0f1522} ::-webkit-scrollbar-thumb{background:#3d4a63; border:2px solid #0f1522}
+/* ---------- priorización (hito 3): semáforo de cubitos; el color siempre va con símbolo y texto */
+.sem{display:inline-flex; align-items:center; justify-content:center; flex:none; width:24px; height:24px; font-family:var(--px); font-size:8px; line-height:1;
+  color:#fff; text-shadow:1px 1px 0 #000; border:3px solid; box-shadow:2px 2px 0 #000}
+.sem.n0{background:#d8352a; border-color:#ff9a8a #5a0f0a #5a0f0a #ff9a8a}
+.sem.n1{background:#f0a818; border-color:#ffe08a #6a4500 #6a4500 #ffe08a; color:#1a1000; text-shadow:none}
+.sem.n2{background:#3f9a3a; border-color:#a5e894 #1a4a16 #1a4a16 #a5e894}
+.sem.n3{background:#6b7280; border-color:#c3c8d1 #2a2e36 #2a2e36 #c3c8d1}
+.sem.big{width:42px; height:42px; font-size:12px; border-width:4px; box-shadow:3px 3px 0 #000}
+.sem.s{width:16px; height:16px; font-size:6px; border-width:2px; box-shadow:1px 1px 0 #000}
+.lvtxt.n0{color:#ff8a7a} .lvtxt.n1{color:#ffc94a} .lvtxt.n2{color:#8fd86a} .lvtxt.n3{color:#c3c8d1}
+.com.pr{grid-template-columns:20px 24px minmax(0,1fr); align-items:start; gap:6px; padding:4px 7px 5px; margin-bottom:5px}
+.com.pr .nm{font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.com .pos{font-family:var(--px); font-size:9px; color:var(--snow); padding-top:6px; text-shadow:1px 1px 0 #000}
+.com .lv{font-size:11px; font-weight:700; margin-top:1px}
+.com .tags{flex-wrap:wrap; gap:3px; margin-top:2px}
+.com .tags .tag{font-size:8.5px; padding:0 3px; border-width:1px; white-space:nowrap}
+.com .mo{font-size:10.5px; color:var(--muted); line-height:1.3; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.tags{display:flex; flex-wrap:wrap; gap:4px; margin-top:3px}
+.tag{font-family:var(--pxs); font-size:9.5px; font-weight:700; text-transform:uppercase; padding:1px 4px; border:2px solid #000; background:#3a3320; color:var(--gold); line-height:1.2}
+.tag.inc{background:#22303f; color:var(--ice)}
+.tag.night{background:#1d1f45; color:#c9c4ff}
+.tag.sim{background:#ffcc33; color:#1a1000; border-color:#000; box-shadow:inset 4px 0 0 #b3261e}
+#aviso{font-size:10px; line-height:1.3; color:#d6dbe6; background:#141b29; border:2px solid #000; padding:6px 7px; margin-top:6px}
+#aviso b{color:var(--gold)}
+#prio{padding:6px 10px; display:flex; align-items:center; gap:10px; flex:none}
+#prioh{margin:0; color:var(--gold); font-size:9px; white-space:nowrap}
+#prio #chgsum{flex:1; padding:4px 8px; font-size:12px}
+#bChg{font-size:10.5px; padding:6px 8px}
+#rtabs{display:flex; gap:6px; margin-bottom:8px}
+#rtabs .btn{font-size:11px; padding:6px 9px}
+#chgn{display:inline-block; min-width:16px; padding:1px 3px; margin-left:3px; background:var(--gold); color:#1a1000; text-shadow:none; border:2px solid #000}
+#prio.simon{border-color:#ffcc33 #6a4500 #6a4500 #ffcc33; background:repeating-linear-gradient(135deg,#182030 0 14px,#1e2333 14px 28px)}
+#prioctl{display:flex; align-items:center; gap:7px}
+#prioctl .btn{font-size:11px; padding:5px 9px}
+#winlbl{font-size:10.5px; color:var(--muted); line-height:1.3; margin:4px 0 5px}
+#bSim{width:100%; font-size:10.5px; padding:5px 6px; white-space:normal; text-align:left; line-height:1.25}
+#winlbl b{color:var(--text)}
+#bSim .box{display:inline-block; width:11px; height:11px; border:2px solid #000; background:#0f1522; margin-right:6px; vertical-align:-1px}
+#bSim.on{background:#8a6a10; border-color:#ffe08a #3a2a00 #3a2a00 #ffe08a}
+#bSim.on .box{background:var(--gold)}
+#simbanner{display:none; right:8px; bottom:8px; z-index:5; max-width:min(350px, calc(100% - 320px)); text-align:center; padding:5px 12px; font-family:var(--px); font-size:10px; line-height:1.5; color:#fff;
+  background:repeating-linear-gradient(45deg,#7a1d10 0 12px,#4a1008 12px 24px); border-color:#ffcc33 #6a4500 #6a4500 #ffcc33; text-shadow:2px 2px 0 #000}
+#simbanner small{display:block; font-family:var(--ui); font-size:11px; font-weight:700}
+#chghead .h{margin:0; color:var(--gold)}
+#chgsum{font-size:12.5px; line-height:1.35; background:#0f1522; border:3px solid; border-color:var(--lo) var(--hi) var(--hi) var(--lo); padding:6px 8px}
+#chgsum b{color:var(--gold)}
+#chgsum2{margin-bottom:8px}
+#chglist{display:flex; flex-direction:column; gap:6px}
+.chg{display:grid; grid-template-columns:1fr auto; gap:4px 8px; align-items:center; background:var(--panel2); border:3px solid; border-color:var(--hi) var(--lo) var(--lo) var(--hi); padding:6px 8px; font-size:11.5px; line-height:1.35; cursor:pointer; text-align:left; color:var(--text); font-family:var(--ui)}
+.chg:hover{background:#29354d}
+.chg .who{font-weight:700; font-size:13px}
+.chg .arrow{display:flex; align-items:center; gap:4px; font-family:var(--pxs); font-weight:700; font-size:11px; white-space:nowrap}
+.chg .tx{grid-column:1/-1; color:var(--muted)}
+.chg .tx b{color:var(--text)}
+#fprio{background:var(--panel2); border:3px solid; border-color:var(--hi) var(--lo) var(--lo) var(--hi); padding:7px 8px; margin-bottom:8px}
+#fprio .prow{display:flex; gap:9px; align-items:center}
+#fprio .plv{font-family:var(--pxs); font-weight:700; font-size:13px; text-transform:uppercase}
+#fprio .pmo{font-size:12px; line-height:1.4; margin:7px 0 6px}
+#fprio .kpis{margin-bottom:6px}
+#fprio .kpi .v{font-size:15px}
+#fprio .kpi .s{font-size:10.5px; color:var(--muted); white-space:nowrap}
+.pnote{font-size:10.5px; color:var(--muted); line-height:1.35}
+.pnote b{color:var(--text)}
+@media (max-width:1180px){ #app{grid-template-columns:200px minmax(0,1fr) 290px} #hlabel{min-width:150px} }
+@media (max-width:900px){ html,body{overflow:auto} #app{grid-template-columns:1fr; height:auto} #stage{height:62vh} #left,#right{max-height:none} }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="left" class="block" aria-label="Comunidades">
+    <div class="h" style="margin-bottom:6px">PRIORIDAD DE REVISIÓN</div>
+    <div id="prioctl">
+      <span class="sub" style="color:var(--snow)">Ventana</span>
+      <button class="btn on" data-win="24" title="Evaluar las 24 h siguientes a la hora elegida">24 h</button>
+      <button class="btn" data-win="48" title="Evaluar las 48 h siguientes a la hora elegida">48 h</button>
+    </div>
+    <div id="winlbl"></div>
+    <button class="btn" id="bSim" aria-pressed="false" title="Resta 8 °C a las series usadas solo para el semáforo, para ver todos los estados. No cambia el pronóstico ni el mapa."><span class="box"></span>Simulación didáctica: enfriar 8 °C</button>
+    <div class="sub" id="listsub" style="margin:6px 0 4px">Mayor exposición primero</div>
+    <div id="list" role="list"></div>
+    <div id="aviso">Prioridad de <b>REVISIÓN</b> basada solo en el clima previsto. No incluye vulnerabilidad, alojamiento ni necesidades reales (llega en el hito 4). Los umbrales son criterios propuestos por el equipo, no una norma oficial. La decisión final es de la autoridad y la inspección en campo.</div>
+  </aside>
+
+  <section id="center">
+    <div id="bar">
+      <div class="tabs" role="tablist" aria-label="Capa">
+        <button class="btn on" data-layer="T">Temperatura</button>
+        <button class="btn" data-layer="W">Viento</button>
+        <button class="btn" data-layer="WC">Sensación térmica</button>
+        <button class="btn" data-layer="RH">Humedad</button>
+      </div>
+    </div>
+    <div id="stage">
+      <div id="labels"></div>
+      <div id="views" class="ov" aria-label="Cámara">
+        <button class="btn" id="vNorth" title="Mirar hacia el norte">Vista norte</button>
+        <button class="btn" id="vTop" title="Vista desde arriba, con el norte arriba">Desde arriba</button>
+        <button class="btn" id="vReset" title="Volver a la vista inicial">Reiniciar</button>
+      </div>
+      <div id="cmpbox" class="ov">
+        <div class="sub" style="color:var(--snow)">Comparar: pronóstico global → Climanchu</div>
+        <div id="cmprow">
+          <button class="btn" id="bGlobal" title="Ver el pronóstico global de 27 km">27 km</button>
+          <input id="mix" type="range" min="0" max="1000" value="0" aria-label="De pronóstico global (27 km) a Climanchu (3 km)">
+          <button class="btn on" id="bLocal" title="Abrir cada bloque en cubitos de 3 km">3 km</button>
+        </div>
+        <div id="cmpstat"></div>
+      </div>
+      <div id="legend" class="ov">
+        <div class="sub" id="legtitle" style="color:var(--snow)">Temperatura (°C)</div>
+        <div id="legbar"></div>
+        <div id="legticks"></div>
+        <div id="legnote">Relieve ×3,5 · franjas = 1000 m</div>
+      </div>
+      <div id="note" class="ov">Los bloques globales son una aproximación visual: cada celda de 3 km se asigna al punto GFS más cercano y se dibuja plana, a la altura media de su bloque.</div>
+      <div id="simbanner" class="ov" role="status">SIMULACIÓN, NO ES EL PRONÓSTICO<small>Semáforo calculado con 8 °C menos (el mapa sigue mostrando el pronóstico real)</small></div>
+      <div id="tip"></div>
+      <div id="err"></div>
+    </div>
+    <div id="time" class="block">
+      <button class="btn" id="play" aria-label="Reproducir">▶</button>
+      <input id="hour" type="range" min="0" max="47" value="0" aria-label="Hora (Lima)">
+      <div id="hlabel">–</div>
+      <div id="demo" style="display:none">DATOS DE DEMOSTRACIÓN<small>GFS real del reto, julio 2024</small></div>
+    </div>
+    <div id="prio" class="block" aria-label="Qué cambia con el modelo" aria-live="polite">
+      <div class="h" id="prioh">QUÉ CAMBIA<br>CON EL MODELO</div>
+      <div id="chgsum"></div>
+      <button class="btn" id="bChg" title="Ver la lista de cambios entre el pronóstico global y Climanchu">Ver detalle</button>
+    </div>
+  </section>
+
+  <aside id="right" class="block" aria-label="Ficha de la comunidad y cambios">
+    <div id="rtabs" role="tablist">
+      <button class="btn on" data-tab="ficha" role="tab">Ficha</button>
+      <button class="btn" data-tab="chg" role="tab">Qué cambia <span id="chgn"></span></button>
+    </div>
+    <div id="tabChg" hidden>
+      <div class="h" style="color:var(--gold)">QUÉ CAMBIA CON EL MODELO</div>
+      <div class="sub">Pronóstico global 27 km → Climanchu 3 km · mismas reglas y umbrales</div>
+      <div id="chgwin" class="pnote" style="margin:4px 0 6px"></div>
+      <div id="chgsum2"></div>
+      <div id="chglist"></div>
+      <div class="pnote" style="margin-top:8px">«Global» = punto GFS de 27 km asignado a la celda de cada comunidad (el mismo bloque del mapa). Ambas columnas usan exactamente las mismas reglas; solo cambia el pronóstico de entrada.</div>
+    </div>
+    <div id="tabFicha">
+    <div id="fname">–</div>
+    <div id="fmeta"></div>
+    <div id="fprio"></div>
+    <div class="sec" style="margin-top:0">Hora elegida · pronóstico real</div>
+    <div class="kpis" id="kpis"></div>
+    <div class="sec" style="margin-top:0">Global 27 km vs Climanchu 3 km</div>
+    <div id="cmpcom"></div>
+    <div class="sec">Temperatura · 48 h (hora de Lima)</div>
+    <canvas class="chart" id="chT"></canvas>
+    <div class="ckey">Cubos: Climanchu 3 km · línea blanca: pronóstico global 27 km · franja dorada: ventana de priorización · clic = elegir hora</div>
+    <div class="sec">Viento · 48 h (km/h)</div>
+    <canvas class="chart" id="chW"></canvas>
+    </div>
+  </aside>
+</div>
+
+<script type="application/json" id="payload">__PAYLOAD__</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="__SRI__" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script>if(!window.THREE){document.write('<script src="/app/static/three.min.js"><\/script>');}</script>
+<script>
+(function(){
+"use strict";
+const P = JSON.parse(document.getElementById('payload').textContent);
+const NR = P.meta.rows, NC = P.meta.cols, N = NR*NC, H = P.meta.H;
+function dec(b64, T){ const s = atob(b64), u = new Uint8Array(s.length); for(let i=0;i<s.length;i++) u[i]=s.charCodeAt(i); return new T(u.buffer); }
+const DEM = dec(P.dem, Int16Array), BLOCK = dec(P.block, Uint8Array);
+const M = {T:dec(P.m.T,Int16Array), WC:dec(P.m.WC,Int16Array), W:dec(P.m.W,Uint16Array), D:dec(P.m.D,Uint16Array), RH:dec(P.m.RH,Uint8Array)};
+const SCALE = {T:10, WC:10, W:10, D:1, RH:1};
+const G = P.g, BL = P.blocks, NB = BL.length, COMMS = P.comms;
+function mv(k,h,c){ return M[k][h*N+c]/SCALE[k]; }          // Climanchu 3 km
+function gv(k,h,c){ return G[k][h][BLOCK[c]]; }              // global 27 km (bloque de la celda)
+
+// ---------------------------------------------------------------- paletas
+function ramp(stops){ return function(v){
+  if(v<=stops[0][0]) return stops[0][1].slice();
+  for(let i=1;i<stops.length;i++){ const a=stops[i-1], b=stops[i];
+    if(v<=b[0]){ const t=(v-a[0])/((b[0]-a[0])||1); return [a[1][0]+(b[1][0]-a[1][0])*t, a[1][1]+(b[1][1]-a[1][1])*t, a[1][2]+(b[1][2]-a[1][2])*t]; } }
+  return stops[stops.length-1][1].slice(); }; }
+function hx(h){ return [parseInt(h.slice(1,3),16)/255, parseInt(h.slice(3,5),16)/255, parseInt(h.slice(5,7),16)/255]; }
+const TEMP = ramp([[-15,hx('#2a0f5c')],[-10,hx('#5b2fb5')],[-5,hx('#3f63e0')],[-0.05,hx('#8fe0ff')],
+                   [0,hx('#c9ef9a')],[8,hx('#f3e27a')],[16,hx('#f6a641')],[24,hx('#e2553a')],[32,hx('#8f1838')]]);
+const WIND = ramp([[0,hx('#e6f4ec')],[10,hx('#9fdcc8')],[20,hx('#4fb3c9')],[30,hx('#3a7fd6')],[40,hx('#6448c9')],[50,hx('#a03bb4')],[60,hx('#e0399a')]]);
+const HUM  = ramp([[0,hx('#b5793d')],[30,hx('#d9b26b')],[55,hx('#b9d68a')],[75,hx('#5fb3a3')],[90,hx('#3a86d6')],[100,hx('#2550b8')]]);
+const LAYERS = {
+  T:{name:'Temperatura (°C)', short:'°C', pal:TEMP, lo:-15, hi:32, ticks:[-15,-5,0,10,20,30], note:'Bajo 0 °C: tonos hielo y violeta (helada)'},
+  WC:{name:'Sensación térmica (°C)', short:'°C', pal:TEMP, lo:-15, hi:32, ticks:[-15,-5,0,10,20,30], note:'Solo cambia si T ≤ 10 °C y viento > 4,8 km/h'},
+  W:{name:'Viento (km/h)', short:'km/h', pal:WIND, lo:0, hi:60, ticks:[0,15,30,45,60], note:'Flechas: hacia dónde sopla el viento'},
+  RH:{name:'Humedad relativa (%)', short:'%', pal:HUM, lo:0, hi:100, ticks:[0,25,50,75,100], note:''}
+};
+const DIRS=['N','NE','E','SE','S','SO','O','NO'];
+function rumbo(d){ return DIRS[Math.floor(((d%360)+22.5)/45)%8]; }
+function fmt(v,k){ return (k==='T'||k==='WC') ? (Math.round(v*10)/10).toFixed(1).replace('-','−') : String(Math.round(v)); }
+function css(c){ return 'rgb('+Math.round(c[0]*255)+','+Math.round(c[1]*255)+','+Math.round(c[2]*255)+')'; }
+function lum(c){ return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2]; }
+
+// ---------------------------------------------------------------- estado
+const S = {h:0, layer:'T', mix:0, mixGoal:1, sel:0, playing:false, hover:-1, win:'24', sim:false};
+const $ = id => document.getElementById(id);
+if(P.meta.demo) $('demo').style.display='block';
+
+// ---------------------------------------------------------------- priorización (hito 3), precalculada en Python
+// PR.real / PR.sim [largo][hora de inicio] -> evaluación de la ventana que empieza en esa hora (ver app/priorizacion.py)
+const PR = P.prio;
+const LV = [ // código: 0 rojo, 1 ámbar, 2 verde, 3 pendiente. Color + símbolo + texto (no depender solo del color)
+  {name:'ROJO', sym:'!!', desc:'exposición alta: revisar primero', short:'revisar primero', hex:0xd8352a},
+  {name:'ÁMBAR', sym:'!', desc:'vigilar', short:'vigilar', hex:0xf0a818},
+  {name:'VERDE', sym:'o', desc:'sin exposición destacada', short:'sin exposición destacada', hex:0x3f9a3a},
+  {name:'PENDIENTE', sym:'?', desc:'pendiente de verificación', short:'de verificación', hex:0x8a909b}];
+const LVKEY = {rojo:0, ambar:1, verde:2, pendiente:3};
+function step(){ return PR[S.sim?'sim':'real'][S.win][S.h]; }
+function sem(n, cls){ const l=LV[n]; return '<span class="sem n'+n+(cls?' '+cls:'')+'" role="img" aria-label="'+l.name+'" title="'+l.name+': '+l.desc+'">'+l.sym+'</span>'; }
+function esc(s){ return String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+// el dominio escribe los niveles como 'ambar', 'rojo'…: se muestran con su nombre visible
+function niveles(s){ return esc(s).replace(/'(rojo|ambar|verde|pendiente)'/g, (_,k)=>LV[LVKEY[k]].name).replace(/-(\d)/g,'−$1'); }
+function abrev(mo){ return mo.replace(/\s*\[[^\]]*\]\s*$/,'').replace(/\. Cerca del umbral.*$/,'').replace(/^(Vigilar|Sin exposición destacada): /,''); }
+function num(v){ return v==null ? '–' : (Math.round(v*10)/10).toFixed(1).replace('-','−'); }
+function hhmm(i){ return i==null ? '–' : P.meta.lima[i].split('· ')[1]; }
+function winText(s){ const L=+S.win; return P.meta.lima[s.a]+' → '+P.meta.lima[s.b-1]+' ('+s.n+' h'+(s.n<L?', solo quedan '+s.n+' h de pronóstico':'')+')'; }
+
+// ---------------------------------------------------------------- geometría del terreno
+const EXAG = 3.5, BASE = 0.3;
+const hOf = z => BASE + Math.max(z,0)/3000*EXAG;        // 1 unidad = 3 km horizontal
+const hM = new Float32Array(N), hG = new Float32Array(N), delay = new Float32Array(N);
+const posX = c => c - (NC-1)/2, posZ = r => (NR-1)/2 - r;  // fila 0 = SUR -> z positivo (hacia la cámara); norte = -z
+const bc = BL.map(()=>[0,0,0]);
+for(let i=0;i<N;i++){ const r=Math.floor(i/NC), c=i%NC; hM[i]=hOf(DEM[i]); hG[i]=hOf(BL[BLOCK[i]].z); const b=bc[BLOCK[i]]; b[0]+=r; b[1]+=c; b[2]++; }
+for(let i=0;i<N;i++){ const r=Math.floor(i/NC), c=i%NC, b=bc[BLOCK[i]]; const d=Math.hypot(r-b[0]/b[2], c-b[1]/b[2]);
+  const hash = (Math.sin(i*12.9898)*43758.5453)%1; delay[i]=Math.min(0.45, 0.32*Math.min(d/6.5,1) + 0.12*Math.abs(hash)); }
+function kOf(i,mix){ let k=Math.min(1,Math.max(0,(mix-delay[i])/0.55)); return k*k*(3-2*k); }
+function hNow(i){ const k=kOf(i,S.mix); return hG[i]+(hM[i]-hG[i])*k; }
+
+let renderer, scene, camera, mesh, geo, colM, colG, arrows, hoverBox, selBox, beacons=[];
+function fail(msg){ const e=$('err'); e.style.display='flex'; e.innerHTML='<div class="block" style="padding:16px;max-width:440px">'+msg+'</div>'; }
+
+function initGL(){
+  if(!window.THREE){ fail('No se pudo cargar Three.js (sin conexión a la CDN ni copia local). La lista de comunidades y las fichas siguen funcionando.'); return false; }
+  try{ renderer = new THREE.WebGLRenderer({antialias:true, alpha:true, powerPreference:'high-performance'}); }
+  catch(e){ fail('Tu navegador no tiene WebGL activo, por eso no se puede dibujar el mapa 3D. La lista de comunidades y las fichas siguen funcionando.'); return false; }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
+  $('stage').insertBefore(renderer.domElement, $('labels'));
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(38, 1, 0.5, 600);
+
+  const box = new THREE.BoxGeometry(1,1,1);
+  geo = new THREE.InstancedBufferGeometry();
+  geo.index = box.index; geo.setAttribute('position', box.attributes.position); geo.setAttribute('normal', box.attributes.normal);
+  const off = new Float32Array(N*2), hh = new Float32Array(N*2), edge = new Float32Array(N*4);
+  colM = new Float32Array(N*3); colG = new Float32Array(N*3);
+  for(let i=0;i<N;i++){ const r=Math.floor(i/NC), c=i%NC; off[2*i]=posX(c); off[2*i+1]=posZ(r); hh[2*i]=hM[i]; hh[2*i+1]=hG[i];
+    const b=BLOCK[i];
+    edge[4*i]   = (c===0    || BLOCK[i-1]!==b)  ? 1:0;   // oeste (-x)
+    edge[4*i+1] = (c===NC-1 || BLOCK[i+1]!==b)  ? 1:0;   // este (+x)
+    edge[4*i+2] = (r===0    || BLOCK[i-NC]!==b) ? 1:0;   // sur (+z)
+    edge[4*i+3] = (r===NR-1 || BLOCK[i+NC]!==b) ? 1:0;   // norte (-z)
+  }
+  geo.setAttribute('aOff', new THREE.InstancedBufferAttribute(off,2));
+  geo.setAttribute('aH', new THREE.InstancedBufferAttribute(hh,2));
+  geo.setAttribute('aDelay', new THREE.InstancedBufferAttribute(delay,1));
+  geo.setAttribute('aEdge', new THREE.InstancedBufferAttribute(edge,4));
+  geo.setAttribute('aColM', new THREE.InstancedBufferAttribute(colM,3));
+  geo.setAttribute('aColG', new THREE.InstancedBufferAttribute(colG,3));
+  geo.instanceCount = N;
+  const mat = new THREE.ShaderMaterial({
+    uniforms:{uMix:{value:0}, uSun:{value:new THREE.Vector3(-0.45,1.0,0.35).normalize()}, uFog:{value:new THREE.Color('#16223a')}},
+    vertexShader:`
+      uniform float uMix; attribute vec2 aOff; attribute vec2 aH; attribute float aDelay; attribute vec4 aEdge;
+      attribute vec3 aColM; attribute vec3 aColG;
+      varying vec3 vCol; varying vec3 vN; varying vec3 vL; varying float vY; varying float vK; varying vec4 vE; varying float vD;
+      void main(){
+        float k = clamp((uMix - aDelay)/0.55, 0.0, 1.0); k = k*k*(3.0-2.0*k);
+        float h = mix(aH.y, aH.x, k);
+        float s = mix(1.0, 0.9, k);
+        vec3 p = position;
+        vec3 w = vec3(aOff.x + p.x*s, (p.y+0.5)*h, aOff.y + p.z*s);
+        vCol = mix(aColG, aColM, k); vN = normal; vL = p; vY = w.y; vK = k; vE = aEdge;
+        vec4 m = modelViewMatrix*vec4(w,1.0); vD = -m.z;
+        gl_Position = projectionMatrix*m;
+      }`,
+    fragmentShader:`
+      uniform vec3 uSun; uniform vec3 uFog;
+      varying vec3 vCol; varying vec3 vN; varying vec3 vL; varying float vY; varying float vK; varying vec4 vE; varying float vD;
+      void main(){
+        vec3 n = normalize(vN);
+        float l = 0.50 + 0.22*(0.5+0.5*n.y) + 0.36*max(dot(n,uSun),0.0);
+        vec3 c = vCol*l;
+        if(n.y > 0.5){
+          float e = max(abs(vL.x), abs(vL.z));
+          c = mix(c, c*0.70, smoothstep(0.38,0.47,e)*vK);                       // bisel de cada cubito
+          float b = 0.0;                                                        // borde de bloque global
+          b = max(b, vE.x*(1.0-smoothstep(0.0,0.07,vL.x+0.5)));
+          b = max(b, vE.y*(1.0-smoothstep(0.0,0.07,0.5-vL.x)));
+          b = max(b, vE.z*(1.0-smoothstep(0.0,0.07,0.5-vL.z)));
+          b = max(b, vE.w*(1.0-smoothstep(0.0,0.07,vL.z+0.5)));
+          c = mix(c, vec3(0.04,0.05,0.08), b*(1.0-vK)*0.85);
+        } else {
+          float f = fract((vY-0.3)*0.857143);                                              // franja cada 1000 m
+          float line = 1.0 - smoothstep(0.0,0.05,f)*smoothstep(0.0,0.05,1.0-f);
+          c *= 1.0 - 0.28*line;
+          float side = abs(n.x)>0.5 ? abs(vL.z) : abs(vL.x);
+          c *= 1.0 - 0.25*smoothstep(0.40,0.49,side)*vK;
+        }
+        float fog = smoothstep(90.0, 230.0, vD);
+        gl_FragColor = vec4(mix(c, uFog, fog*0.6), 1.0);
+      }`
+  });
+  mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; scene.add(mesh);
+
+  // base tipo diorama (tierra)
+  const baseG = new THREE.BoxGeometry(NC+1.2, 1.4, NR+1.2);
+  const baseM = [0,1,2,3,4,5].map(i=> new THREE.MeshBasicMaterial({color: i===2 ? 0x4e341d : (i%2? 0x3a2715 : 0x5a3c22)}));
+  const base = new THREE.Mesh(baseG, baseM); base.position.y = -0.7; scene.add(base);
+  const rim = new THREE.LineSegments(new THREE.EdgesGeometry(baseG), new THREE.LineBasicMaterial({color:0x1a1009}));
+  rim.position.copy(base.position); scene.add(rim);
+
+  // flechas de viento (1 de cada 3x3 celdas)
+  const ag = new THREE.ConeGeometry(0.32, 1.3, 4); ag.rotateZ(-Math.PI/2); ag.scale(1,0.35,1);
+  const cells = []; for(let r=1;r<NR;r+=3) for(let c=1;c<NC;c+=3) cells.push(r*NC+c);
+  arrows = new THREE.InstancedMesh(ag, new THREE.MeshBasicMaterial({color:0xffffff}), cells.length);
+  arrows.userData.cells = cells; arrows.visible=false; arrows.frustumCulled=false; scene.add(arrows);
+
+  // cajas de selección y hover
+  const eg = new THREE.EdgesGeometry(new THREE.BoxGeometry(1,1,1));
+  hoverBox = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({color:0xffffff})); hoverBox.visible=false; scene.add(hoverBox);
+  selBox = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({color:0xffcc33})); scene.add(selBox);
+
+  // balizas de comunidades
+  const bg = new THREE.BoxGeometry(0.42, 2.6, 0.42), tg = new THREE.BoxGeometry(0.9,0.9,0.9);
+  COMMS.forEach((cm,j)=>{
+    const g = new THREE.Group();
+    const pole = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({color:0xeef4fa})); pole.position.y=1.3;
+    const top = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({color:0xffcc33})); top.position.y=2.9;
+    const te = new THREE.LineSegments(new THREE.EdgesGeometry(tg), new THREE.LineBasicMaterial({color:0x000000})); te.position.y=2.9;
+    g.add(pole, top, te); g.position.set(posX(cm.c), 0, posZ(cm.r)); g.userData={top, te, pole, j, nv:-1, sel:null}; scene.add(g); beacons.push(g);
+  });
+  return true;
+}
+
+// ---------------------------------------------------------------- colores por hora
+function recolor(){
+  if(!geo) return;
+  const L = LAYERS[S.layer], h = S.h;
+  const gcol = []; for(let b=0;b<NB;b++) gcol.push(L.pal(G[S.layer][h][b]));
+  for(let i=0;i<N;i++){ const a=L.pal(mv(S.layer,h,i)), g=gcol[BLOCK[i]];
+    colM[3*i]=a[0]; colM[3*i+1]=a[1]; colM[3*i+2]=a[2]; colG[3*i]=g[0]; colG[3*i+1]=g[1]; colG[3*i+2]=g[2]; }
+  if(geo){ geo.attributes.aColM.needsUpdate=true; geo.attributes.aColG.needsUpdate=true; }
+}
+function placeArrows(){
+  if(!arrows) return;
+  arrows.visible = S.layer==='W';
+  if(!arrows.visible) return;
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0,1,0), p = new THREE.Vector3(), sc = new THREE.Vector3();
+  const useM = S.mix >= 0.5;
+  arrows.userData.cells.forEach((i,j)=>{
+    const d = useM ? mv('D',S.h,i) : gv('D',S.h,i), w = useM ? mv('W',S.h,i) : gv('W',S.h,i);
+    const ang = (270 - d)*Math.PI/180;            // hacia dónde sopla (este = +x, norte = -z)
+    q.setFromAxisAngle(up, ang);
+    const s = 0.55 + Math.min(w,60)/60*1.1;
+    p.set(posX(i%NC), hNow(i)+0.35, posZ(Math.floor(i/NC))); sc.set(s,1,s);
+    m.compose(p,q,sc); arrows.setMatrixAt(j,m);
+  });
+  arrows.instanceMatrix.needsUpdate = true;
+}
+function placeMarkers(){
+  // baliza: cubo superior = semáforo de la comunidad; la seleccionada es más grande y con poste dorado
+  const sp = step();
+  beacons.forEach((g,j)=>{ const cell=COMMS[j].cell, u=g.userData, nv=sp.m[j].nv, sel=j===S.sel; g.position.y = hNow(cell);
+    if(u.nv!==nv){ u.top.material.color.setHex(LV[nv].hex); u.nv=nv; }
+    if(u.sel!==sel){ u.top.scale.setScalar(sel?1.45:1); u.te.scale.setScalar(sel?1.45:1); u.pole.material.color.setHex(sel?0xffcc33:0xeef4fa); u.sel=sel; } });
+  if(selBox){ const cm=COMMS[S.sel], h=hNow(cm.cell); selBox.position.set(posX(cm.c), h/2, posZ(cm.r)); selBox.scale.set(1.08,h+0.02,1.08); }
+  if(hoverBox){ if(S.hover>=0){ const i=S.hover, h=hNow(i); hoverBox.visible=true; hoverBox.position.set(posX(i%NC), h/2, posZ(Math.floor(i/NC))); hoverBox.scale.set(1.04,h+0.02,1.04);} else hoverBox.visible=false; }
+}
+
+// ---------------------------------------------------------------- cámara orbital propia
+const cam = {tx:0,ty:0,tz:0, r:92, th:-0.55, ph:0.92};
+const goal = Object.assign({}, cam);
+const VIEWS = { reset:{tx:0,ty:0,tz:0,r:78,th:-1.2,ph:0.98}, north:{tx:0,ty:0,tz:4,r:86,th:0,ph:0.80}, top:{tx:0,ty:0,tz:0,r:98,th:0,ph:0.02} };
+function setView(v){ Object.assign(goal, VIEWS[v]); goal.th = cam.th + (((VIEWS[v].th - cam.th + Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI) - Math.PI); }
+function applyCam(){
+  for(const k of ['tx','ty','tz','r','th','ph']) cam[k] += (goal[k]-cam[k])*0.18;
+  const sp = Math.sin(cam.ph);
+  camera.position.set(cam.tx + cam.r*sp*Math.sin(cam.th), cam.ty + cam.r*Math.cos(cam.ph), cam.tz + cam.r*sp*Math.cos(cam.th));
+  camera.lookAt(cam.tx, cam.ty, cam.tz);
+}
+function bindControls(el){
+  let drag=null, lx=0, ly=0, moved=0; const pts=new Map(); let pinch=0;
+  el.addEventListener('contextmenu', e=>e.preventDefault());
+  el.addEventListener('pointerdown', e=>{ el.setPointerCapture(e.pointerId); pts.set(e.pointerId,[e.clientX,e.clientY]);
+    drag = (e.button===2 || e.shiftKey) ? 'pan' : 'rot'; lx=e.clientX; ly=e.clientY; moved=0;
+    if(pts.size===2){ const a=[...pts.values()]; pinch=Math.hypot(a[0][0]-a[1][0], a[0][1]-a[1][1]); } });
+  el.addEventListener('pointermove', e=>{
+    if(pts.has(e.pointerId)) pts.set(e.pointerId,[e.clientX,e.clientY]);
+    if(pts.size===2){ const a=[...pts.values()], d=Math.hypot(a[0][0]-a[1][0], a[0][1]-a[1][1]); if(pinch){ goal.r=Math.min(200,Math.max(18,goal.r*pinch/d)); } pinch=d; return; }
+    if(!drag){ queueHover(e); return; }
+    const dx=e.clientX-lx, dy=e.clientY-ly; lx=e.clientX; ly=e.clientY; moved+=Math.abs(dx)+Math.abs(dy);
+    if(drag==='rot'){ goal.th -= dx*0.006; goal.ph = Math.min(1.45, Math.max(0.02, goal.ph - dy*0.005)); }
+    else { const s=goal.r*0.0016, c=Math.cos(goal.th), sn=Math.sin(goal.th);
+      goal.tx += (-c*dx - sn*dy)*s; goal.tz += (sn*dx - c*dy)*s;
+      goal.tx=Math.max(-NC,Math.min(NC,goal.tx)); goal.tz=Math.max(-NR,Math.min(NR,goal.tz)); } });
+  const end = e=>{ pts.delete(e.pointerId); if(pts.size<2) pinch=0;
+    if(drag && moved<5 && e.type==='pointerup'){ const i=pick(e); if(i>=0){ const j=nearestComm(i); if(j>=0) select(j); } }
+    drag=null; };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  el.addEventListener('pointerleave', ()=>{ S.hover=-1; hideTip(); });
+  el.addEventListener('wheel', e=>{ e.preventDefault(); goal.r = Math.min(200, Math.max(18, goal.r*Math.pow(1.0015, e.deltaY))); }, {passive:false});
+}
+
+// ---------------------------------------------------------------- selección con el puntero (marcha de rayo sobre columnas)
+const ray = window.THREE ? new THREE.Raycaster() : null;
+function pick(e){
+  if(!renderer) return -1;
+  const rc = renderer.domElement.getBoundingClientRect();
+  const v = new THREE.Vector2(((e.clientX-rc.left)/rc.width)*2-1, -((e.clientY-rc.top)/rc.height)*2+1);
+  ray.setFromCamera(v, camera);
+  const o = ray.ray.origin, d = ray.ray.direction;
+  if(d.y >= 0 && o.y > 8) return -1;
+  // empezar donde el rayo baja de y=8 (sobre el relieve más alto)
+  let t = d.y < 0 ? Math.max(0, (o.y-8)/-d.y) : 0;
+  for(let n=0; n<900; n++, t+=0.12){
+    const x=o.x+d.x*t, y=o.y+d.y*t, z=o.z+d.z*t;
+    if(y < -0.2) break;
+    const c=Math.round(x+(NC-1)/2), r=Math.round((NR-1)/2 - z);
+    if(c<0||c>=NC||r<0||r>=NR) continue;
+    const i=r*NC+c; if(y <= hNow(i)) return i;
+  }
+  return -1;
+}
+function nearestComm(i){ const r=Math.floor(i/NC), c=i%NC; let best=-1, bd=2.6;
+  COMMS.forEach((cm,j)=>{ const d=Math.hypot(cm.r-r, cm.c-c); if(d<bd){bd=d; best=j;} }); return best; }
+let hoverEv=null;
+function queueHover(e){ hoverEv=e; }
+function doHover(){
+  if(!hoverEv) return; const e=hoverEv; hoverEv=null;
+  const i = pick(e); S.hover=i;
+  if(i<0){ hideTip(); return; }
+  const rc = $('stage').getBoundingClientRect();
+  showTip(cellTip(i, null), e.clientX-rc.left, e.clientY-rc.top);
+}
+function cellTip(i, title){
+  const h=S.h, r=Math.floor(i/NC), c=i%NC, useM=S.mix>=0.5;
+  const f = k => useM ? mv(k,h,i) : gv(k,h,i);
+  const t=f('T'), w=f('W'), d=f('D'), rh=f('RH'), wc=f('WC');
+  const alt = useM ? DEM[i] : BL[BLOCK[i]].z;
+  return '<div class="t">'+(title||('Celda '+(useM?'3 km':'global 27 km')))+'</div>'+
+    'Temperatura: <b>'+fmt(t,'T')+' °C</b><br>Sensación térmica: <b>'+fmt(wc,'T')+' °C</b><br>'+
+    'Viento: <b>'+Math.round(w)+' km/h</b> del '+rumbo(d)+' ('+Math.round(d)+'°)<br>Humedad: <b>'+Math.round(rh)+' %</b><br>'+
+    'Altitud: <b>'+alt.toLocaleString('es-PE')+' m</b>'+(useM?'':' (media del bloque)')+'<br>'+
+    '<span style="color:var(--muted)">'+P.lat[r].toFixed(2)+'°, '+P.lon[c].toFixed(2)+'° · '+P.meta.lima[h]+'</span>';
+}
+function showTip(html,x,y){ const t=$('tip'); t.innerHTML=html; t.style.display='block';
+  const st=$('stage'), W=st.clientWidth, Hh=st.clientHeight, tw=t.offsetWidth, th=t.offsetHeight;
+  t.style.left = Math.min(W-tw-6, x+14)+'px'; t.style.top = Math.max(6, Math.min(Hh-th-6, y+14))+'px'; }
+function hideTip(){ $('tip').style.display='none'; }
+
+// ---------------------------------------------------------------- etiquetas HTML
+const labelEls = COMMS.map((cm,j)=>{ const d=document.createElement('div'); d.className='lbl'; d.innerHTML='<span class="ls"></span><span class="n"></span><span class="v"></span>';
+  d.querySelector('.n').textContent=cm.name;
+  d.addEventListener('click', ()=>select(j));
+  d.addEventListener('mouseenter', ev=>{ const rc=$('stage').getBoundingClientRect(); const e=step().m[j];
+    showTip(cellTip(cm.cell, cm.name)+'<div style="margin-top:4px">Prioridad: <b class="lvtxt n'+e.nv+'">'+LV[e.nv].name+'</b> · #'+e.pos+(S.sim?' <span class="tag sim">SIMULACIÓN</span>':'')+'</div>', ev.clientX-rc.left, ev.clientY-rc.top); });
+  d.addEventListener('mouseleave', hideTip);
+  $('labels').appendChild(d); return d; });
+const SVGNS='http://www.w3.org/2000/svg', leadSvg=document.createElementNS(SVGNS,'svg');
+leadSvg.setAttribute('style','position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible'); $('labels').prepend(leadSvg);
+const leadEls = COMMS.map(()=>{ const l=document.createElementNS(SVGNS,'line'); l.setAttribute('stroke','#eef4fa'); l.setAttribute('stroke-width','2'); l.setAttribute('stroke-dasharray','3 2'); leadSvg.appendChild(l); return l; });
+const compassEls = [['NORTE',0,-(NR/2+3)],['SUR',0,NR/2+3],['ESTE',NC/2+3,0],['OESTE',-(NC/2+3),0]].map(([t,x,z])=>{
+  const d=document.createElement('div'); d.className='cmp'; d.textContent=t; if(t==='NORTE'){ d.style.color='#fff'; d.style.background='#b3261e'; } $('labels').appendChild(d); return {d,x,z}; });
+function placeLabels(){
+  if(!camera) return;
+  const W=$('stage').clientWidth, Hh=$('stage').clientHeight, v=new THREE.Vector3(); const rects=[];
+  const order = COMMS.map((cm,j)=>{ v.set(posX(cm.c), hNow(cm.cell)+3.6, posZ(cm.r)).project(camera); return {j, x:(v.x+1)/2*W, y:(1-v.y)/2*Hh, ok:v.z<1}; })
+                     .sort((a,b)=>(b.j===S.sel)-(a.j===S.sel) || a.y-b.y);
+  order.forEach(o=>{ const el=labelEls[o.j], ld=leadEls[o.j]; if(!o.ok){ el.style.display='none'; ld.style.display='none'; return; } el.style.display='flex';
+    const w=el.offsetWidth, h=el.offsetHeight, sy=h+3, sx=w/2+6; let x=o.x, y=o.y;
+    const cands=[[0,0],[0,-sy],[sx,0],[-sx,0],[sx,-sy],[-sx,-sy],[0,sy+18],[0,-2*sy],[sx,sy+18],[-sx,sy+18]];
+    for(const [dx,dy] of cands){ const cx=o.x+dx, cy=o.y+dy; if(!rects.some(r=> Math.abs(r.x-cx) < (r.w+w)/2+3 && Math.abs(r.y-cy) < h+2)){ x=cx; y=cy; break; } }
+    rects.push({x,y,w}); el.style.left=x+'px'; el.style.top=y+'px';
+    const moved = Math.abs(x-o.x)+Math.abs(y-o.y) > 1; ld.style.display = moved ? '' : 'none';
+    if(moved){ ld.setAttribute('x1',o.x); ld.setAttribute('y1',o.y); ld.setAttribute('x2',x); ld.setAttribute('y2', y > o.y ? y-h : y); } el.classList.toggle('sel', o.j===S.sel); });
+  compassEls.forEach(o=>{ v.set(o.x,0.2,o.z).project(camera); o.d.style.display = v.z<1 ? 'block':'none'; o.d.style.left=((v.x+1)/2*W)+'px'; o.d.style.top=((1-v.y)/2*Hh)+'px'; });
+}
+
+// ---------------------------------------------------------------- paneles
+function legend(){
+  const L=LAYERS[S.layer]; $('legtitle').textContent=L.name;
+  let s=''; for(let i=0;i<24;i++){ const v=L.lo+(L.hi-L.lo)*(i+0.5)/24; s+='<span style="background:'+css(L.pal(v))+'"></span>'; } $('legbar').innerHTML=s;
+  $('legticks').innerHTML = L.ticks.map(t=>'<span>'+String(t).replace('-','−')+'</span>').join('');
+  $('legnote').textContent = (L.note? L.note+' · ' : '') + 'Relieve ×3,5 · franjas = 1000 m';
+}
+function stats(){
+  const L=LAYERS[S.layer], k=S.layer, h=S.h; let mlo=1e9, mhi=-1e9, glo=1e9, ghi=-1e9; const blo=new Float32Array(NB).fill(1e9), bhi=new Float32Array(NB).fill(-1e9);
+  for(let i=0;i<N;i++){ const v=mv(k,h,i), b=BLOCK[i]; if(v<mlo)mlo=v; if(v>mhi)mhi=v; if(v<blo[b])blo[b]=v; if(v>bhi[b])bhi[b]=v; }
+  for(let b=0;b<NB;b++){ const v=G[k][h][b]; if(v<glo)glo=v; if(v>ghi)ghi=v; }
+  let best=0; for(let b=0;b<NB;b++) best=Math.max(best, bhi[b]-blo[b]);
+  const u=L.short;
+  $('cmpstat').innerHTML = 'Global: <b>'+NB+' bloques</b>, de '+fmt(glo,k)+' a '+fmt(ghi,k)+' '+u+'.<br>'+
+    'Climanchu: <b>'+N.toLocaleString('es-PE')+' cubitos</b>, de '+fmt(mlo,k)+' a '+fmt(mhi,k)+' '+u+'.<br>'+
+    'Dentro de un mismo bloque global hay hasta <b style="color:var(--gold)">'+fmt(best,k)+' '+u+'</b> de diferencia.';
+}
+function list(keep){
+  // orden de prioridad de REVISIÓN del dominio (ordenar), para la ventana que empieza en la hora elegida
+  const h=S.h, s=step();
+  $('listsub').innerHTML = 'Mayor exposición primero'+(S.sim?' <span class="tag sim">SIMULACIÓN</span>':'');
+  $('list').innerHTML = s.o.map((j,k)=>{ const e=s.m[j], l=LV[e.nv];
+    const tags = (s.e[k]&&e.nv!==3?'<span class="tag" title="Su índice difiere del siguiente menos que el margen de error del modelo">empate técnico</span>':'')+
+                 (e.inc?'<span class="tag inc" title="Con el margen de error del modelo el nivel podría cambiar">cerca del umbral</span>':'');
+    return '<button class="com pr'+(j===S.sel?' sel':'')+'" data-j="'+j+'" role="listitem" aria-label="Puesto '+e.pos+': '+esc(COMMS[j].name)+', '+l.name+'">'+
+      '<span class="pos">#'+e.pos+'</span>'+sem(e.nv)+'<span><div class="nm">'+esc(COMMS[j].name)+'</div>'+
+      '<div class="lv lvtxt n'+e.nv+'">'+l.name+' · '+l.short+'</div>'+(tags?'<div class="tags">'+tags+'</div>':'')+'<div class="mo" title="'+niveles(e.mo)+'">'+niveles(abrev(e.mo))+'</div>'+
+      '</span></button>'; }).join('');
+  $('list').querySelectorAll('.com').forEach(b=> b.addEventListener('click', ()=>select(+b.dataset.j)));
+  if(!keep) $('list').scrollTop = 0;
+  labelEls.forEach((el,j)=>{ const v=mv(S.layer,h,COMMS[j].cell); el.querySelector('.v').textContent = fmt(v,S.layer)+(S.layer==='RH'?'%':S.layer==='W'?'':'°');
+    el.querySelector('.ls').innerHTML = sem(s.m[j].nv,'s'); });
+}
+function changes(){
+  // "Qué cambia con el modelo": resultado de comparar_con_global (dominio) para la ventana elegida
+  const s=step(), N=COMMS.length, nm=j=>'<b>'+esc(COMMS[j].name)+'</b>';
+  $('winlbl').innerHTML = 'Empieza en la <b>hora elegida</b> del control de tiempo: <b>'+winText(s)+'</b>, hora de Lima.';
+  $('chgwin').textContent = 'Ventana '+S.win+' h desde '+P.meta.lima[s.a];
+  $('prio').classList.toggle('simon', S.sim); $('simbanner').style.display = S.sim ? 'block' : 'none';
+  $('bSim').classList.toggle('on', S.sim); $('bSim').setAttribute('aria-pressed', S.sim);
+  document.querySelectorAll('[data-win]').forEach(b=>b.classList.toggle('on', b.dataset.win===S.win));
+  const sim = S.sim ? '<span class="tag sim">SIMULACIÓN −'+PR.simC+' °C, no es el pronóstico</span> ' : '';
+  if(s.m.every(e=>e.nv===3)){
+    $('chgsum').innerHTML = sim+'Quedan solo '+s.n+' h de pronóstico desde esta hora (mínimo '+PR.umbral.minh+'): todas las comunidades quedan <b>pendientes de verificación</b>. Elige una hora anterior.';
+    $('chgsum2').innerHTML=$('chgsum').innerHTML; $('chglist').innerHTML=''; $('chgn').textContent='–'; return; }
+  const jm=s.o[0], jg=s.go[0], cn=s.c.filter(c=>c.cn).length, cp=s.c.filter(c=>c.cp).length;
+  const lvm='<span class="lvtxt n'+s.m[jm].nv+'">'+LV[s.m[jm].nv].name+'</span>', lvg='<span class="lvtxt n'+s.g[jg].nv+'">'+LV[s.g[jg].nv].name+'</span>';
+  const tie = (arr,ord)=> arr[0] ? ' (empate técnico con '+esc(COMMS[ord[1]].name)+')' : '';
+  let sum = jm!==jg
+    ? 'Con el pronóstico global habrías revisado primero a '+nm(jg)+' ('+lvg+')'+tie(s.ge,s.go)+'; con Climanchu, a '+nm(jm)+' ('+lvm+')'+tie(s.e,s.o)+'.'
+    : 'Ambos pronósticos ponen primero a '+nm(jm)+' (global: '+lvg+'; Climanchu: '+lvm+')'+tie(s.e,s.o)+'.';
+  sum += (cn||cp) ? ' En esta ventana, <b>'+cn+' de '+N+'</b> comunidades cambian de nivel y <b>'+cp+'</b> de puesto.'
+                  : ' En esta ventana los niveles y el orden son <b>iguales</b> con ambos pronósticos: Climanchu no cambia la priorización aquí (las diferencias de valores se ven en la ficha).';
+  const rows = s.o.filter(j=>s.c[j].cn||s.c[j].cp);
+  $('chgsum').innerHTML = sim+sum; $('chgsum2').innerHTML = '<div id="chgsumR" style="font-size:12.5px;line-height:1.4">'+sim+sum+'</div>';
+  $('chgn').textContent = rows.length;
+  $('chglist').innerHTML = rows.map(j=>{ const c=s.c[j], g=s.g[j], m=s.m[j];
+    return '<button class="chg" data-j="'+j+'" title="Ver la ficha de '+esc(COMMS[j].name)+'"><span class="who">'+esc(COMMS[j].name)+'</span>'+
+      '<span class="arrow"><span class="sub">global</span>'+sem(g.nv,'s')+'#'+c.pg+' → '+sem(m.nv,'s')+'#'+c.pm+'<span class="sub">3 km</span></span>'+
+      '<span class="tx">'+niveles(c.tx)+(g.vm!=null&&m.vm!=null?' Viento máx.: '+Math.round(g.vm)+' → '+Math.round(m.vm)+' km/h.':'')+'</span></button>'; }).join('');
+  $('chglist').querySelectorAll('.chg').forEach(b=> b.addEventListener('click', ()=>select(+b.dataset.j)));
+}
+function fprio(){
+  const j=S.sel, s=step(), e=s.m[j], l=LV[e.nv], k=s.o.indexOf(j), sg=PR.sigma;
+  const pend = e.nv===3;
+  const tags = (s.e[k]&&!pend?'<span class="tag">empate técnico con '+esc(COMMS[s.o[k+1]].name)+'</span>':'')+
+               (k>0 && s.e[k-1] && !pend?'<span class="tag">empate técnico con '+esc(COMMS[s.o[k-1]].name)+'</span>':'')+
+               (e.inc?'<span class="tag inc">cerca del umbral</span>':'')+(S.sim?'<span class="tag sim">SIMULACIÓN −'+PR.simC+' °C</span>':'');
+  const kp=(lab,val,sub)=>'<div class="kpi"><div class="k">'+lab+'</div><div class="v">'+val+'</div>'+(sub?'<div class="s">'+sub+'</div>':'')+'</div>';
+  let body;
+  if(pend){ body = '<div class="pnote">Esta ventana tiene menos de '+PR.umbral.minh+' horas válidas de pronóstico.</div>'; }
+  else {
+    const peor = e.ph==null ? '–' : P.meta.lima[e.ph];
+    body = '<div class="kpis">'+
+      kp('Peor condición', hhmm(e.ph), peor.split(' ·')[0]+(e.no?' <span class="tag night">☾ noche</span>':' · día'))+
+      kp('Mínima', num(e.tm)+' °C', 'a las '+hhmm(e.tmh)+' · '+(e.tmh==null?'':P.meta.lima[e.tmh].split(' ·')[0]))+
+      kp('Sensación mín.', num(e.sm)+' °C', 'con el viento previsto')+
+      kp('Viento máx.', Math.round(e.vm)+' km/h', 'a las '+hhmm(e.vmh)+' · '+(e.vmh==null?'':P.meta.lima[e.vmh].split(' ·')[0]))+'</div>'+
+      '<div class="pnote">Margen de error del modelo: <b>±'+String(sg.t).replace('.',',')+' °C</b> en temperatura y <b>±'+Math.round(sg.wkmh)+' km/h (≈'+String(sg.wms).replace('.',',')+' m/s)</b> en viento.'+
+      (e.inc ? ' Dentro de ese margen el nivel podría ir de <b>'+LV[e.mc].name+'</b> a <b>'+LV[e.pc].name+'</b>: confirmar en campo.' : ' Dentro de ese margen el nivel no cambia.')+'</div>';
+  }
+  $('fprio').innerHTML = '<div class="prow">'+sem(e.nv,'big')+'<div><div class="plv lvtxt n'+e.nv+'">'+l.name+' · #'+e.pos+' de '+COMMS.length+'</div>'+
+    '<div class="pnote">'+(e.nv===3?'':l.desc+' · ')+'ventana '+S.win+' h: '+winText(s)+'</div></div></div>'+
+    (tags?'<div class="tags" style="margin-top:6px">'+tags+'</div>':'')+
+    '<div class="pmo">'+niveles(e.mo)+'</div>'+body+
+    '<div class="pnote" style="margin-top:5px">Prioridad de revisión según el clima previsto; no es una orden ni un diagnóstico.</div>';
+}
+function chart(id, key, pal, unit, zeroLine){
+  const cv=$(id), dpr=Math.min(window.devicePixelRatio||1,2), W=cv.clientWidth, Hh=cv.clientHeight; if(!W) return;
+  cv.width=W*dpr; cv.height=Hh*dpr; const x=cv.getContext('2d'); x.setTransform(dpr,0,0,dpr,0,0); x.clearRect(0,0,W,Hh);
+  const cm=COMMS[S.sel], a=[], g=[]; for(let h=0;h<H;h++){ a.push(mv(key,h,cm.cell)); g.push(gv(key,h,cm.cell)); }
+  let lo=Math.min(...a,...g), hi=Math.max(...a,...g); if(zeroLine){ lo=Math.min(lo,0); } else lo=0; const pad=(hi-lo)*0.08||1; hi+=pad; if(zeroLine) lo-=pad;
+  const L=26, R=4, T=6, B=16, pw=W-L-R, ph=Hh-T-B, bw=pw/H, Y=v=> T+ph*(1-(v-lo)/(hi-lo));
+  x.font='10px Silkscreen, monospace'; x.fillStyle='#aab5c8'; x.textAlign='right';
+  x.fillText(Math.round(hi), L-4, T+8); x.fillText(Math.round(lo), L-4, T+ph);
+  // noches (18:00-06:00 Lima)
+  for(let h=0;h<H;h++){ const lh=P.meta.limaHour[h]; if(lh>=18||lh<6){ x.fillStyle='rgba(255,255,255,0.04)'; x.fillRect(L+h*bw, T, bw+0.5, ph); } }
+  if(key==='T'){ const s=step(); x.fillStyle='rgba(255,204,51,0.10)'; x.fillRect(L+s.a*bw, T, (s.b-s.a)*bw, ph);   // ventana de priorización
+    x.fillStyle='#ffcc33'; x.fillRect(L+s.a*bw, T, (s.b-s.a)*bw, 2); }
+  const y0 = Y(zeroLine?0:lo);
+  for(let h=0;h<H;h++){ const v=a[h], c=pal(v), yy=Y(v); x.fillStyle=css(c); const top=Math.min(yy,y0), hgt=Math.max(1.5,Math.abs(yy-y0));
+    x.fillRect(L+h*bw+0.5, top, Math.max(1,bw-1), hgt); x.fillStyle='rgba(0,0,0,0.35)'; x.fillRect(L+h*bw+bw-1.5, top, 1, hgt); }
+  if(zeroLine){ x.strokeStyle='#8fe0ff'; x.setLineDash([3,3]); x.beginPath(); x.moveTo(L,Y(0)); x.lineTo(W-R,Y(0)); x.stroke(); x.setLineDash([]); }
+  x.strokeStyle='#ffffff'; x.lineWidth=2; x.beginPath(); for(let h=0;h<H;h++){ const yy=Y(g[h]); if(h===0) x.moveTo(L,yy); else x.lineTo(L+h*bw,yy); x.lineTo(L+(h+1)*bw,yy); } x.stroke();
+  x.strokeStyle='#000'; x.lineWidth=1; x.beginPath(); for(let h=0;h<H;h++){ const yy=Y(g[h])+1.5; if(h===0) x.moveTo(L,yy); else x.lineTo(L+h*bw,yy); x.lineTo(L+(h+1)*bw,yy); } x.stroke();
+  x.strokeStyle='#ffcc33'; x.lineWidth=2; x.strokeRect(L+S.h*bw, T, bw, ph);
+  x.fillStyle='#aab5c8'; x.textAlign='center';
+  for(let h=0;h<H;h++){ const lh=P.meta.limaHour[h]; if(lh===0||lh===12){ x.fillText(lh===0? P.meta.lima[h].split(' ').slice(0,2).join(' ') : '12h', L+h*bw, Hh-4); x.fillRect(L+h*bw, T+ph, 1, 3); } }
+  cv.onclick = e=>{ const rc=cv.getBoundingClientRect(); const h=Math.floor((e.clientX-rc.left-L)/bw); if(h>=0&&h<H) setHour(h); };
+}
+function ficha(){
+  const cm=COMMS[S.sel], h=S.h, i=cm.cell;
+  $('fname').textContent=cm.name;
+  $('fmeta').textContent='Celda 3 km: '+P.lat[cm.r].toFixed(2)+'°, '+P.lon[cm.c].toFixed(2)+'° · altitud '+cm.z.toLocaleString('es-PE')+' m · '+P.meta.lima[h];
+  fprio();
+  const t=mv('T',h,i), wc=mv('WC',h,i), w=mv('W',h,i), d=mv('D',h,i), rh=mv('RH',h,i);
+  const k=(lab,val,col)=>'<div class="kpi"><div class="k">'+lab+'</div><div class="v"'+(col?' style="color:'+col+'"':'')+'>'+val+'</div></div>';
+  $('kpis').innerHTML = k('Temperatura', fmt(t,'T')+' °C', t<0?'#8fe0ff':'') + k('Sensación', fmt(wc,'T')+' °C', wc<0?'#8fe0ff':'') +
+                        k('Viento', Math.round(w)+' km/h '+rumbo(d)) + k('Humedad', Math.round(rh)+' %');
+  chart('chT','T',TEMP,'°C',true); chart('chW','W',WIND,'km/h',false);
+  const b=BL[BLOCK[i]];
+  const bar=(lab,v,lo,hi,col,u,k2)=>'<div class="cbar"><span>'+lab+'</span><span class="track"><span class="fill" style="width:'+(Math.max(2,Math.min(100,(v-lo)/(hi-lo)*100)))+'%;background:'+col+'"></span></span><span class="val">'+fmt(v,k2)+' '+u+'</span></div>';
+  const gt=gv('T',h,i), gw=gv('W',h,i);
+  $('cmpcom').innerHTML =
+    '<div class="sub" style="margin:2px 0">Temperatura</div>'+ bar('Global 27 km',gt,-15,32,css(TEMP(gt)),'°C','T') + bar('Climanchu 3 km',t,-15,32,css(TEMP(t)),'°C','T')+
+    '<div class="sub" style="margin:8px 0 2px">Viento</div>'+ bar('Global 27 km',gw,0,60,css(WIND(gw)),'km/h','W') + bar('Climanchu 3 km',w,0,60,css(WIND(w)),'km/h','W')+
+    '<div class="delta">Diferencia: <b>'+(t-gt>=0?'+':'−')+Math.abs(t-gt).toFixed(1)+' °C</b> y <b>'+(w-gw>=0?'+':'−')+Math.abs(Math.round(w-gw))+' km/h</b>. '+
+    'El bloque global de esta comunidad cubre '+b.n+' celdas de 3 km con un solo valor; su altitud media es '+b.z.toLocaleString('es-PE')+' m y la celda de '+cm.name+' está a '+cm.z.toLocaleString('es-PE')+' m.</div>';
+}
+function timeLabel(){ $('hlabel').innerHTML = P.meta.lima[S.h]+' <small>hora de Lima · +'+S.h+' h de '+H+'</small>'; $('hour').value=S.h; }
+
+// ---------------------------------------------------------------- acciones
+function setHour(h){ S.h=Math.max(0,Math.min(H-1,h)); timeLabel(); recolor(); placeArrows(); list(); ficha(); stats(); changes(); }
+function setWindow(w){ S.win=String(w); list(); ficha(); changes(); }
+function setSim(on){ S.sim=!!on; list(); ficha(); changes(); }
+function setLayer(k){ S.layer=k; document.querySelectorAll('[data-layer]').forEach(b=>b.classList.toggle('on', b.dataset.layer===k)); legend(); recolor(); placeArrows(); list(); stats(); }
+function setMix(v, animate){ S.mixGoal=v; if(!animate) S.mix=v; $('bGlobal').classList.toggle('on', v<0.5); $('bLocal').classList.toggle('on', v>=0.5); }
+function setTab(t){ S.tab=t; document.querySelectorAll('[data-tab]').forEach(b=>{ b.classList.toggle('on', b.dataset.tab===t); b.setAttribute('aria-selected', b.dataset.tab===t); });
+  $('tabFicha').hidden = t!=='ficha'; $('tabChg').hidden = t!=='chg'; if(t==='ficha') ficha(); }
+function select(j){ S.sel=j; list(true); setTab('ficha'); }
+document.querySelectorAll('[data-layer]').forEach(b=> b.addEventListener('click', ()=>setLayer(b.dataset.layer)));
+$('hour').max = H-1; $('hour').addEventListener('input', e=>setHour(+e.target.value));
+$('mix').addEventListener('input', e=>{ setMix(+e.target.value/1000, false); });
+$('bGlobal').addEventListener('click', ()=>setMix(0,true)); $('bLocal').addEventListener('click', ()=>setMix(1,true));
+document.querySelectorAll('[data-win]').forEach(b=> b.addEventListener('click', ()=>setWindow(b.dataset.win)));
+$('bSim').addEventListener('click', ()=>setSim(!S.sim));
+document.querySelectorAll('[data-tab]').forEach(b=> b.addEventListener('click', ()=>setTab(b.dataset.tab)));
+$('bChg').addEventListener('click', ()=>setTab('chg'));
+$('vNorth').addEventListener('click', ()=>setView('north')); $('vTop').addEventListener('click', ()=>setView('top')); $('vReset').addEventListener('click', ()=>setView('reset'));
+let timer=null;
+$('play').addEventListener('click', ()=>{ S.playing=!S.playing; $('play').textContent=S.playing?'II':'▶'; $('play').setAttribute('aria-label', S.playing?'Pausar':'Reproducir');
+  if(S.playing) timer=setInterval(()=>setHour((S.h+1)%H), 650); else clearInterval(timer); });
+
+// ---------------------------------------------------------------- arranque
+const ok = initGL();
+legend(); setHour(0);
+if(ok){
+  bindControls(renderer.domElement);
+  const resize=()=>{ const st=$('stage'), w=st.clientWidth, h=st.clientHeight; renderer.setSize(w,h,false); camera.aspect=w/Math.max(1,h); camera.updateProjectionMatrix();
+    VIEWS.reset.r = Math.max(76, Math.min(135, 46/(0.344*camera.aspect))); VIEWS.top.r = Math.max(96, Math.min(150, 40/(0.344*Math.min(1,camera.aspect)))); };
+  new ResizeObserver(resize).observe($('stage')); resize();
+  resize(); Object.assign(cam, VIEWS.reset); Object.assign(goal, VIEWS.reset);
+  let lastMix=-1, frames=0, t0=performance.now();
+  (function loop(){
+    requestAnimationFrame(loop);
+    if(S.mix !== S.mixGoal){ const d=S.mixGoal-S.mix; S.mix = Math.abs(d)<0.004 ? S.mixGoal : S.mix + Math.sign(d)*Math.min(Math.abs(d), 0.012); }
+    if(S.mix !== lastMix){ mesh.material.uniforms.uMix.value=S.mix; $('mix').value=Math.round(S.mix*1000); placeArrows(); if((lastMix<0.5)!==(S.mix<0.5)) hideTip(); $('note').style.opacity = S.mix>0.98 ? '0' : '1'; lastMix=S.mix; }
+    doHover(); applyCam(); placeMarkers(); placeLabels(); renderer.render(scene,camera);
+    frames++; const now=performance.now(); if(now-t0>1000){ window.__fps=frames*1000/(now-t0); frames=0; t0=now; }
+  })();
+  setTimeout(()=>{ if(!window.__noAutoOpen) setMix(1,true); }, 900);
+}
+// gancho para pruebas automáticas
+window.CM = {S, setHour, setLayer, setMix, select, setView, pick, setWindow, setSim, setTab, step, PR,
+  colorOf:(i)=>colM?[colM[3*i],colM[3*i+1],colM[3*i+2]]:null, gColorOf:(i)=>colG?[colG[3*i],colG[3*i+1],colG[3*i+2]]:null, comms:COMMS, ok};
+})();
+</script>
+</body>
+</html>
