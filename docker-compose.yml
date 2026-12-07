@@ -1,0 +1,30 @@
+# Despliegue en Dokploy (Docker Compose). Traefik enruta por la red `dokploy-network`:
+# el servicio usa `expose` (puerto interno) y NO publica puertos en el host.
+services:
+  climanchu:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    expose:
+      - "8501"
+    environment:
+      # Hilos de CPU de PyTorch; ajusta al número de núcleos del VPS asignados al contenedor.
+      OMP_NUM_THREADS: "4"
+      MKL_NUM_THREADS: "4"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=4).read()==b'ok' else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+    networks:
+      - dokploy-network
+
+networks:
+  dokploy-network:
+    external: true

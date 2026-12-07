@@ -209,3 +209,29 @@ entrenamiento corrió en GPU con precisión mixta y esto corre en CPU).
   con las que se construyó el GFS del entrenamiento.
 - Esta máquina de desarrollo agotó la cuota diaria de Open-Meteo, por lo que el modo en vivo no pudo
   probarse aquí contra la API real; sí está probado con simulaciones (caché y errores).
+
+## Despliegue con Docker / Dokploy
+
+La app se empaqueta en una imagen (`Dockerfile`) que sirve Streamlit en el puerto interno **8501**. No publica puertos en el host:
+el compose usa `expose` y la red externa `dokploy-network`, para que **Traefik** enrute el tráfico.
+
+```bash
+# Local (opcional): publica el puerto solo para probar
+docker build -t climanchu .
+docker run --rm -p 8501:8501 climanchu        # http://localhost:8501
+```
+
+**En Dokploy (Docker Compose, con `expose`):**
+1. *Create Service → Compose*, origen GitHub `hallzyx/climanchu`, rama `main`, archivo `./docker-compose.yml`.
+2. Pestaña *Domains*: servicio `climanchu`, puerto `8501`, tu dominio y HTTPS (Let's Encrypt).
+3. *Deploy*. El healthcheck usa `/_stcore/health`.
+
+Alternativa más simple: *Create Service → Application*, tipo de build *Dockerfile*, y en *Domains* el puerto `8501`.
+
+Notas:
+- **PyTorch en versión CPU** (la de PyPI arrastra CUDA); la imagen pesa del orden de 1.5 GB.
+- **Memoria medida:** ~0.7 GB con 3 sesiones simultáneas (el modelo se comparte). El compose limita a 2 GB.
+- **Hilos de CPU:** `OMP_NUM_THREADS` / `MKL_NUM_THREADS` en el compose; ajústalos a los núcleos del VPS.
+- **Modo En vivo:** el contenedor necesita salida a internet hacia `api.open-meteo.com`. La caché del GFS (`gfs_cache.npz`) vive dentro del contenedor y se pierde al reiniciarlo.
+- **Streamlit usa WebSockets** (`/_stcore/stream`). Traefik los admite por defecto; si hay otro proxy delante (p. ej. Cloudflare), deben estar habilitados.
+- Lo editado en la sección Recursos no se guarda entre sesiones.
