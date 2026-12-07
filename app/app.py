@@ -1,83 +1,74 @@
-"""Climanchu · interfaz (hitos 2, 3, 4 y 5).  Ejecutar desde la raíz del proyecto:  streamlit run app/app.py"""
+"""Climanchu · interfaz multipágina (hitos 2 a 5).  Ejecutar desde la raíz del proyecto:  streamlit run app/app.py
+
+Este archivo es el punto de entrada (lo ejecuta el Dockerfile). Dibuja lo común a todas las páginas (barra con
+la fuente del pronóstico y el selector Demostración/En vivo, y el aviso legal) y delega en `st.navigation`:
+
+    /           Inicio        ¿Dónde revisar primero?  (mapa 3D intacto + 3 primeras comunidades)
+    /ruta       Ruta          ¿En qué orden llevo el abrigo?
+    /recursos   Recursos      ¿Alcanza el abrigo?
+    /informe    Informe       ¿Qué reporto?  (PDF)
+    /ayuda      Cómo se lee
+    /agentes    Conectar un agente (opcional, MCP de solo lectura)
+
+El pronóstico se guarda en caché (`contexto.pronostico`): cambiar de página no lo recalcula.
+"""
 from __future__ import annotations
 
 import sys
-import time
 from pathlib import Path
 
 import streamlit as st
-import streamlit.components.v1 as components
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from app import styles  # noqa: E402
-from app.informe_ui import contexto_pronostico  # noqa: E402
-from app.map3d import render_html  # noqa: E402
-from app.priorizacion import build_priorizacion  # noqa: E402
-from app.recursos_view import seccion_recursos  # noqa: E402
-from app.services import align_gfs, build_payload, lima_range_label  # noqa: E402
-from climanchu.forecast import run_forecast  # noqa: E402
-from climanchu.model.predictor import Climanchu  # noqa: E402
+from app import contexto as cx  # noqa: E402
+from app import recursos_view, styles  # noqa: E402
+from app.paginas import PAGINAS, agentes, ayuda, informe, inicio, ruta_ayuda  # noqa: E402
 
 st.set_page_config(page_title="Climanchu · Cordillera Blanca 3 km", page_icon="🧊", layout="wide",
                    initial_sidebar_state="collapsed")
+st.markdown(styles.FONTS + styles.CSS, unsafe_allow_html=True)
+cx.persistir_estado()
+
+# ----------------------------------------------------------------------------- barra común
+with st.container(key="cm_barra", horizontal=True, vertical_alignment="center", horizontal_alignment="distribute"):
+    st.markdown(styles.marca_html(), unsafe_allow_html=True)
+    zona_fuente = st.container(width="content")
+    with st.container(key="cm_modo", width="content"):
+        modo_txt = st.segmented_control(
+            "Pronóstico", cx.MODOS, key=cx.K_MODO, default=cx.MODOS[0], required=True, label_visibility="collapsed",
+            help="Demostración: datos GFS reales del reto (julio 2024), sin internet. "
+                 "En vivo: descarga el GFS actual de Open-Meteo.") or cx.MODOS[0]
+
+with st.spinner("Calculando el pronóstico de 3 km con el modelo… (solo la primera vez, ≈7 s)"):
+    datos = cx.obtener_datos(modo_txt)
+zona_fuente.markdown(styles.source_html(datos.fuente, datos.rango, datos.segundos), unsafe_allow_html=True)
+if datos.aviso:
+    st.warning(datos.aviso)
 
 
-@st.cache_resource(show_spinner=False)
-def cargar_modelo() -> Climanchu:
-    return Climanchu()
+# ----------------------------------------------------------------------------- páginas
+def _pagina(render, nombre: str):
+    def pagina():
+        render(datos)
+    pagina.__name__ = f"pagina_{nombre}"
+    return pagina
 
 
-@st.cache_resource(show_spinner=False)
-def pronostico(modo: str, hora_utc: str):
-    """Predicción de 48 h (≈6 s en CPU). Se guarda en caché por modo y hora UTC de consulta."""
-    m = cargar_modelo()
-    f = run_forecast(m, hours=48, demo=(modo == "demo"))
-    X = align_gfs(f.X, f.X_times, f.times)
-    payload = build_payload(f.Y, f.times, X, m.dem, m.wrf_lats, m.wrf_lons, m.statics.glat, m.statics.glon, f.source)
-    # Hito 3: priorización precalculada para cada hora de inicio (24 h y 48 h; real y simulación didáctica)
-    payload["prio"] = build_priorizacion(f.Y, f.times, X, m.wrf_lats, m.wrf_lons, m.statics.glat, m.statics.glon)
-    # Hito 5: series de las comunidades para el informe PDF (mismas funciones que la priorización)
-    ctx = contexto_pronostico(f.Y, f.times, X, m.wrf_lats, m.wrf_lons, m.statics.glat, m.statics.glon, f.source)
-    ctx_id = f"{modo}|{hora_utc}|{f.source}|{f.times[0]}-{f.times[-1]}"
-    return payload, f.source, lima_range_label(f.times), f.seconds, ctx, ctx_id
+PAGINAS.update({
+    "inicio": st.Page(_pagina(inicio.render, "inicio"), title="Inicio", icon=":material/home:", url_path="inicio",
+                      default=True),
+    "ruta": st.Page(_pagina(ruta_ayuda.render, "ruta"), title="Ruta de ayuda", icon=":material/route:", url_path="ruta"),
+    "recursos": st.Page(_pagina(recursos_view.render, "recursos"), title="Recursos", icon=":material/inventory_2:",
+                        url_path="recursos"),
+    "informe": st.Page(_pagina(informe.render, "informe"), title="Informe", icon=":material/description:",
+                       url_path="informe"),
+    "ayuda": st.Page(_pagina(ayuda.render, "ayuda"), title="Cómo se lee", icon=":material/help:", url_path="ayuda"),
+    "agentes": st.Page(_pagina(agentes.render, "agentes"), title="Conectar un agente", icon=":material/smart_toy:",
+                       url_path="agentes"),
+})
+st.navigation(list(PAGINAS.values()), position="top").run()
 
-
-st.markdown(styles.FONTS + styles.SHELL_CSS + styles.RECURSOS_CSS, unsafe_allow_html=True)
-
-c1, c2, c3 = st.columns([4.4, 3.2, 5.4], vertical_alignment="center")
-with c1:
-    st.markdown(styles.topbar_html(), unsafe_allow_html=True)
-with c2:
-    modo_txt = st.radio("Modo", ["Demostración", "En vivo"], horizontal=True, key="modo",
-                        help="Demostración: datos GFS reales del reto (julio 2024), sin internet. "
-                             "En vivo: descarga el GFS actual de Open-Meteo.")
-
-aviso = None
-with st.spinner("Calculando el pronóstico de 3 km con el modelo…"):
-    if modo_txt == "En vivo":
-        try:
-            payload, fuente, rango, seg, ctx_inf, ctx_id = pronostico("vivo", time.strftime("%Y%m%d%H", time.gmtime()))
-        except Exception as e:  # sin red, cuota agotada (429), datos incompletos…
-            aviso = ("No se pudo obtener el pronóstico en vivo (sin conexión o cuota diaria de Open-Meteo agotada). "
-                     "Se muestran los DATOS DE DEMOSTRACIÓN. Vuelve a intentarlo más tarde. "
-                     f"Detalle técnico: {e}")
-            payload, fuente, rango, seg, ctx_inf, ctx_id = pronostico("demo", "-")
-    else:
-        payload, fuente, rango, seg, ctx_inf, ctx_id = pronostico("demo", "-")
-
-with c3:
-    st.markdown(styles.source_html(fuente, rango, seg), unsafe_allow_html=True)
-if aviso:
-    st.warning(aviso)
-
-components.html(render_html(payload), height=860, scrolling=False)
-
-# Hitos 4 y 5 · Recursos e informe PDF: widgets nativos dentro de un fragmento (editar no recalcula ni recarga
-# el tablero)
-prio = payload.get("prio") or {}
-seccion_recursos({k: prio.get(k) for k in ("nombres", "largos", "simC", "real", "sim")}, payload["meta"]["lima"],
-                 ctx_inf, ctx_id)
 st.markdown(styles.footer_html(), unsafe_allow_html=True)

@@ -45,7 +45,10 @@ si no hay red o la cuota diaria está agotada, la app lo avisa en español y sig
 
 | Archivo | Contenido |
 |---|---|
-| `app/app.py` | Orquesta: modo, caché de la predicción, barra superior, aviso legal |
+| `app/app.py` | Punto de entrada multipágina (`st.navigation`): barra con fuente y modo, páginas `/` Inicio, `/ruta`, `/recursos`, `/informe`, `/ayuda`, `/agentes`, aviso legal |
+| `app/contexto.py` | Pronóstico en caché, estado compartido entre páginas (ventana evaluada, datos de Recursos) |
+| `app/paginas/`, `app/recursos_view.py` | Una página por pregunta (¿dónde revisar primero?, ¿en qué orden?, ¿alcanza el abrigo?, ¿qué reporto?) |
+| `app/ruta.py`, `app/agentes.py` | Funciones puras de la ruta de ayuda y de la URL del conector MCP (`tests/test_paginas.py`) |
 | `app/services.py` | Funciones puras: unidades, viento, sensación térmica, hora de Lima, celda de cada comunidad, asociación celda 3 km → bloque GFS, datos compactos del mapa |
 | `app/map3d.py`, `app/templates/map3d.html` | Tablero 3D (Three.js) y paneles |
 | `app/styles.py` | Estilo del armazón de Streamlit y logotipo SVG |
