@@ -1,0 +1,42 @@
+# Servidor MCP para agentes (solo lectura). Se despliega como un SEGUNDO servicio en Dokploy, aparte de la app:
+# así la app de Streamlit no depende de él. Igual que la app, usa `expose` y la red `dokploy-network` (Traefik enruta).
+#
+# Variables (pestaña "Environment" del servicio en Dokploy; ver docs/AGENTES.md):
+#   CLIMANCHU_PUBLIC_URL=https://mcp.tu-dominio.com           (obligatoria)
+#   CLIMANCHU_AUTH_PROVIDERS=apikey,claude                    (obligatoria: sin proveedores el servidor NO arranca)
+#   CLIMANCHU_AUTH_APIKEY_KIND=api_key
+#   CLIMANCHU_AUTH_APIKEY_KEYS=etiqueta:sha256hex             (hash generado con: python -m climanchu.agent keys new --label x)
+#   CLIMANCHU_AUTH_CLAUDE_ISSUER=https://tu-idp/realms/...    (servidor de autorización OAuth/OIDC)
+services:
+  climanchu-mcp:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["python", "-m", "climanchu.agent", "http", "--host", "0.0.0.0", "--port", "8765"]
+    restart: unless-stopped
+    expose:
+      - "8765"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      CLIMANCHU_SOURCE: "demo"          # 'live' solo cuando el modo en vivo esté validado
+      CLIMANCHU_PORT: "8765"
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if b'ok' in urllib.request.urlopen('http://127.0.0.1:8765/health', timeout=4).read() else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+    networks:
+      - dokploy-network
+
+networks:
+  dokploy-network:
+    external: true
