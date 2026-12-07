@@ -1,5 +1,22 @@
-# Despliegue en Dokploy (Docker Compose). Traefik enruta por la red `dokploy-network`:
-# el servicio usa `expose` (puerto interno) y NO publica puertos en el host.
+# Climanchu en Dokploy (Docker Compose): DOS servicios en un solo archivo, para gestionarlo todo desde un único lugar.
+#   - climanchu      : la app (Streamlit), puerto interno 8501
+#   - climanchu-mcp  : el servidor para agentes (MCP + login OAuth propio), puerto interno 8765
+# Traefik enruta por la red `dokploy-network`: los servicios usan `expose` y NO publican puertos en el host.
+# En la pestaña "Domains" de Dokploy crea DOS dominios: climanchu -> 8501 y climanchu-mcp -> 8765 (https).
+#
+# El servicio climanchu-mcp se niega a arrancar SIN autenticación configurada (falla cerrado) y la app NO depende de él:
+# si no lo configuras todavía, la app funciona igual. Variables del servicio de agentes (pestaña "Environment"; ver docs/AGENTES.md):
+#   CLIMANCHU_PUBLIC_URL=https://mcp.tu-dominio.com           (obligatoria; debe coincidir con el dominio de climanchu-mcp)
+#   CLIMANCHU_AUTH_PROVIDERS=dueno,apikey                     (obligatoria)
+#
+#   Inicio de sesión con TU contraseña, en una página de este mismo servicio (lo que usan los conectores, p. ej. Claude):
+#   CLIMANCHU_AUTH_DUENO_KIND=oauth_server
+#   CLIMANCHU_AUTH_DUENO_PASSWORD_HASH=scrypt:...             (genéralo con: python -m climanchu.agent owner hash-password)
+#   CLIMANCHU_AUTH_DUENO_SESSION_SECRET=<texto aleatorio de 32+ caracteres, alfanumérico, sin '$' ni comillas>
+#
+#   Clave de API opcional (agentes que no usan OAuth, p. ej. Claude Code con --header):
+#   CLIMANCHU_AUTH_APIKEY_KIND=api_key
+#   CLIMANCHU_AUTH_APIKEY_KEYS=etiqueta:sha256hex             (hash generado con: python -m climanchu.agent keys new --label x)
 services:
   climanchu:
     build:
@@ -24,6 +41,41 @@ services:
           memory: 2g
     networks:
       - dokploy-network
+
+  climanchu-mcp:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["python", "-m", "climanchu.agent", "http", "--host", "0.0.0.0", "--port", "8765"]
+    restart: unless-stopped
+    expose:
+      - "8765"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      CLIMANCHU_SOURCE: "demo"          # 'live' solo cuando el modo en vivo esté validado
+      CLIMANCHU_PORT: "8765"
+      CLIMANCHU_AUTH_DUENO_DB: "/data/oauth.db"
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if b'ok' in urllib.request.urlopen('http://127.0.0.1:8765/health', timeout=4).read() else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+    volumes:
+      - climanchu-oauth:/data           # clientes y tokens del servidor de autorización (solo hashes); sin él, se pierden al reiniciar
+    networks:
+      - dokploy-network
+
+volumes:
+  climanchu-oauth:
 
 networks:
   dokploy-network:

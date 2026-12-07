@@ -145,12 +145,14 @@ Cada método de inicio de sesión es un **proveedor** (`AuthProvider`) de un *ti
 - **Protección contra DNS rebinding**, **límite de uso por identidad**, errores esperados con mensaje claro y fallos inesperados con mensaje genérico.
 - **Los tokens y las contraseñas nunca se registran** en logs ni en excepciones.
 
-## Desplegar en Dokploy (segundo servicio)
+## Desplegar en Dokploy (mismo servicio Compose que la app)
 
-`docker-compose.agentes.yml` define el servicio `climanchu-mcp` (misma imagen, otro comando, `expose: 8765`, `dokploy-network` y un
-volumen para la base de tokens). 1) Crea un servicio *Compose* nuevo con ese archivo. 2) Define las variables de arriba. 3) En *Domains*:
-servicio `climanchu-mcp`, puerto `8765`, tu dominio y HTTPS. El healthcheck usa `/health` (público y sin datos).
-**Sin el volumen**, los clientes y tokens se pierden al reiniciar y Claude tendrá que reconectarse.
+El `docker-compose.yml` de la raíz define los dos servicios: `climanchu` (la app, puerto 8501) y `climanchu-mcp` (agentes, puerto 8765; misma imagen,
+otro comando, `expose`, `dokploy-network` y un volumen para la base de tokens).
+1. Crea **un** servicio *Compose* con `./docker-compose.yml`.
+2. En *Domains* crea **dos dominios** con HTTPS: `climanchu` → `8501` y `climanchu-mcp` → `8765` (el segundo debe coincidir con `CLIMANCHU_PUBLIC_URL`).
+3. En *Environment* define las variables de arriba. **Si faltan, `climanchu-mcp` se detiene** (falla cerrado) y se reiniciará en bucle, pero **la app no depende de él y sigue funcionando**.
+El healthcheck de agentes usa `/health` (público y sin datos). **Sin el volumen**, los clientes y tokens se pierden al reiniciar y Claude tendrá que reconectarse.
 
 ## Lo que no se probó
 

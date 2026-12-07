@@ -250,7 +250,8 @@ python -m climanchu.agent keys new --label mi-agente # clave de API (se muestra 
 python -m climanchu.agent owner hash-password        # hash de tu contraseña para el login OAuth propio
 python -m climanchu.agent http                       # HTTP con autenticación (falla cerrado si no hay proveedores)
 ```
-Despliegue como segundo servicio en Dokploy: `docker-compose.agentes.yml`. **Documentación, configuración, seguridad y lo que no
+Se despliega junto a la app, como un segundo servicio del mismo `docker-compose.yml` (`climanchu-mcp`, puerto interno 8765). **Documentación, configuración, seguridad y lo que no
+se probó: [`docs/AGENTES.md`](docs/AGENTES.md).**
 se probó: [`docs/AGENTES.md`](docs/AGENTES.md).**
 
 La lógica compartida entre la interfaz y los agentes vive en `climanchu/application/` (casos de uso sin Streamlit ni MCP).
