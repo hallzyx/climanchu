@@ -221,12 +221,11 @@ docker build -t climanchu .
 docker run --rm -p 8501:8501 climanchu        # http://localhost:8501
 ```
 
-**En Dokploy (Docker Compose, con `expose`):**
+**En Dokploy (Docker Compose, con `expose`):** un solo servicio con los dos contenedores (la app y el servidor para agentes).
 1. *Create Service → Compose*, origen GitHub `hallzyx/climanchu`, rama `main`, archivo `./docker-compose.yml`.
-2. Pestaña *Domains*: servicio `climanchu`, puerto `8501`, tu dominio y HTTPS (Let's Encrypt).
-3. *Deploy*. El healthcheck usa `/_stcore/health`.
-
-Alternativa más simple: *Create Service → Application*, tipo de build *Dockerfile*, y en *Domains* el puerto `8501`.
+2. Pestaña *Domains*, **dos dominios** con HTTPS: servicio `climanchu` → puerto `8501` (la app) y servicio `climanchu-mcp` → puerto `8765` (agentes).
+3. *Environment*: las variables del servicio de agentes (ver `docs/AGENTES.md`). Sin ellas `climanchu-mcp` se detiene por seguridad, **pero la app funciona igual**.
+4. *Deploy*. Los healthchecks usan `/_stcore/health` (app) y `/health` (agentes).
 
 Notas:
 - **PyTorch en versión CPU** (la de PyPI arrastra CUDA); la imagen pesa del orden de 1.5 GB.
