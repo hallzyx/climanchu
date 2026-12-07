@@ -345,14 +345,15 @@ NIVEL_TXT = {0: ("ROJO", "!!", "revisar primero"), 1: ("ÁMBAR", "!", "vigilar")
              2: ("VERDE", "o", "sin exposición destacada"), 3: ("PENDIENTE", "?", "pendiente de verificación")}
 
 
-def contexto_h3(prio: dict | None, h: int, largo: int = 24) -> dict:
+def contexto_h3(prio: dict | None, h: int, largo: int = 24, serie: str = "real") -> dict:
     """{nombre: {'nv','pos','nivel','sym','desc','motivo'}} para la ventana que empieza en la hora h.
 
     Solo lee el precálculo del hito 3 (app/priorizacion.py); no evalúa nada nuevo. {} si no hay datos.
+    `serie`: 'real' o 'sim' (simulación didáctica, −8 °C).
     """
     if not prio:
         return {}
-    pasos = prio.get("real", {}).get(str(largo)) or []
+    pasos = (prio.get(serie) or {}).get(str(largo)) or []
     if not pasos:
         return {}
     s = pasos[max(0, min(int(h), len(pasos) - 1))]

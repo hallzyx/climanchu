@@ -107,7 +107,7 @@ RECURSOS_CSS = """
 .h4-sub{font-family:"Silkscreen",monospace;font-size:11.5px;color:#aab5c8;text-transform:uppercase;margin-top:4px;line-height:1.35;margin-bottom:4px}
 .h4-bien{font-size:13.5px;font-weight:700;color:#eef2f7}
 /* tarjetas */
-.st-key-h4 [data-testid="stVerticalBlockBorderWrapper"],.st-key-h4 [class*="st-key-h4_card_"],.st-key-h4_pp,.st-key-h4_inv{
+.st-key-h4 [data-testid="stVerticalBlockBorderWrapper"],.st-key-h4 [class*="st-key-h4_card_"],.st-key-h4_pp,.st-key-h4_inv,.st-key-h5{
   background:#182030 !important;border:3px solid !important;border-color:#4c5a76 #05070b #05070b #4c5a76 !important;box-shadow:4px 4px 0 #000 !important;padding:10px 12px !important}
 .h4-card-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-bottom:6px;border-bottom:3px solid #0b0f17}
 .h4-name{font-family:"Press Start 2P",monospace;font-size:12px;color:var(--snow);text-shadow:2px 2px 0 #000;margin-right:4px;line-height:1.5}
@@ -168,6 +168,20 @@ RECURSOS_CSS = """
 .h4-bar i.on.low{background:#d8352a;box-shadow:inset -2px -2px 0 #7a1a12}
 .h4-pct{margin-left:7px;color:#fff}
 .h4-bar-na{color:#ffd970;font-style:italic}
+/* hito 5 · ventana evaluada e informe PDF */
+.st-key-h5{margin-top:14px !important;border-color:#8fd3ff #05070b #05070b #8fd3ff !important}
+.st-key-h5_largo [data-testid="stRadio"] > label{display:flex !important}
+.st-key-h5_largo [data-testid="stRadio"] div[role="radiogroup"] > label{padding:5px 10px !important}
+.h5-inc{font-size:12.5px;color:#c9d2e0;line-height:1.45;background:#0f1522;border-left:4px solid #8fd3ff;padding:6px 9px}
+.h5-inc b{font-family:"Silkscreen",monospace;color:#8fd3ff;margin-right:6px}
+.h5-sim{display:inline-block;font-family:"Silkscreen",monospace;font-size:11px;font-weight:700;color:#1a1000;background:#ffcc33;
+  border:2px solid #000;box-shadow:inset 4px 0 0 #b3261e,2px 2px 0 #000;padding:3px 8px}
+.st-key-h4 .stDownloadButton button{font-family:"Silkscreen",monospace !important;font-weight:700;color:#06210a !important;
+  background:#5fa83a !important;border:3px solid !important;border-color:#a5e894 #1f3d10 #1f3d10 #a5e894 !important;
+  border-radius:0 !important;box-shadow:4px 4px 0 #000 !important;min-height:46px}
+.st-key-h4 .stDownloadButton button p{font-family:"Silkscreen",monospace !important;font-size:13px !important;font-weight:700}
+.st-key-h4 .stDownloadButton button:hover{background:#74c24a !important}
+.st-key-h4 .stDownloadButton button:active{box-shadow:1px 1px 0 #000 !important;transform:translate(2px,2px)}
 </style>
 """
 

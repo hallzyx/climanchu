@@ -1,4 +1,4 @@
-# Climanchu · Hitos 1 (núcleo del modelo), 2 (interfaz y mapa 3D), 3 (priorización) y 4 (recursos)
+# Climanchu · Hitos 1 (núcleo del modelo), 2 (interfaz y mapa 3D), 3 (priorización), 4 (recursos) y 5 (informe PDF)
 
 Convierte el pronóstico global GFS (≈27 km) en mapas de ≈3 km de humedad, temperatura y viento
 sobre la Cordillera Blanca (Áncash), usando el modelo entrenado para la Hackathon IA PUCP 2026.
@@ -7,7 +7,7 @@ sobre la Cordillera Blanca (Áncash), usando el modelo entrenado para la Hackath
 
 ```bash
 pip install -r requirements.txt              # (torch CPU: ver el comentario del archivo)
-python -m pytest -q tests                    # 97 pruebas deben pasar
+python -m pytest -q tests                    # 133 pruebas deben pasar
 python -m climanchu.forecast --demo          # sin internet, con datos GFS reales del reto
 python -m climanchu.forecast                 # GFS en vivo de Open-Meteo (necesita internet)
 ```
@@ -16,7 +16,7 @@ python -m climanchu.forecast                 # GFS en vivo de Open-Meteo (necesi
 
 ```bash
 pip install -r requirements.txt              # incluye streamlit==1.68.0
-python -m pytest -q tests                    # 97 pruebas
+python -m pytest -q tests                    # 133 pruebas
 streamlit run app/app.py                     # desde la raíz del proyecto; abre http://localhost:8501
 ```
 
@@ -93,8 +93,8 @@ nativos de Streamlit dentro de un `st.fragment`: editar una ficha o el inventari
 sección; el tablero 3D no se recalcula ni se recarga. Las reglas están en `climanchu/domain/recursos.py` (con sus
 pruebas); la app solo convierte entradas y presenta resultados.
 
-1. **Fichas por comunidad** (ordenadas según la prioridad de revisión del hito 3 para la hora elegida en la propia
-   sección, con su semáforo): personas afectadas y damnificadas, estado del alojamiento, grupos con necesidades
+1. **Fichas por comunidad** (ordenadas según la prioridad de revisión del hito 3 para la ventana elegida en el panel
+   *Ventana evaluada e informe* de la propia sección, con su semáforo): personas afectadas y damnificadas, estado del alojamiento, grupos con necesidades
    particulares (niños pequeños, adultos mayores, movilidad reducida) y la casilla *zona fría (criterio del
    evaluador)*. **Campo vacío = no registrado**: se ve rayado y la comunidad queda *pendiente de verificación*,
    nunca se cuenta como 0. Un dato inválido (negativo, grupo mayor que la población…) muestra el mensaje del
@@ -124,6 +124,45 @@ pruebas); la app solo convierte entradas y presenta resultados.
 | `app/recursos_view.py` | Sección Recursos (Streamlit, `st.fragment`) |
 | `tests/test_recursos_ui.py` | Pruebas de la capa de presentación (incluido el ejemplo 150 − 100 = 50) |
 
+## Hito 5 · Informe descargable (PDF)
+
+En la sección **RECURSOS**, el panel **Ventana evaluada e informe** (justo debajo del aviso) reúne:
+
+- **Hora de inicio de la ventana** (hora de Lima), **largo 24 h / 48 h** y la casilla **Simulación didáctica: enfriar
+  8 °C**. Son controles propios de la sección: el tablero 3D es un iframe que no puede avisar a Python, así que su
+  hora, su ventana y su botón de simulación **no** se trasladan aquí. Estos controles ordenan las fichas (semáforo del
+  hito 3) y fijan la ventana del informe.
+- El rótulo **EL INFORME INCLUIRÁ**: ventana exacta (avisa si queda recortada al final del pronóstico), fuente del
+  pronóstico, origen de las fichas (*DATOS DE DEMOSTRACIÓN (ficticios)*, *· con ediciones del usuario* si se
+  editaron) y, si está activa, la simulación.
+- El botón verde **Descargar informe (PDF)** → `climanchu_informe_AAAAMMDD_HHMM.pdf` (fecha y hora de Lima de la
+  generación).
+
+**Contenido del PDF** (A4 horizontal, `climanchu/report.py`): rótulos destacados de demostración y de simulación
+(*SIMULACIÓN DIDÁCTICA … NO ES EL PRONÓSTICO*), fecha de generación, ventana y fuente; avisos de prioridad y de
+recursos; resumen (conteo por nivel y primera comunidad); 1) tabla de prioridad de revisión (puesto, nivel con nombre,
+motivo, mínimas, viento y nivel con el global 27 km); 2) qué cambia con el modelo de 3 km; 3) requerimiento
+preliminar por comunidad y total (*mínimo conocido* si hay pendientes); 4) faltantes frente al inventario;
+5) limitaciones y verificaciones pendientes. Lo pendiente se muestra como pendiente, nunca como cero.
+
+**Mismos datos que en pantalla.** `app/informe_ui.py` (funciones puras) usa las mismas series y la misma función
+(`priorizacion.evaluar_ventana`, y `enfriar` con la simulación) con que se precalcula el semáforo, y el mismo
+`recursos_ui.calcular_todo` de la sección. El PDF se genera dentro del fragmento con `st.cache_data` (≈0,05 s) y solo
+se rehace si cambian el pronóstico, la ventana, los valores de la sección, la simulación o el minuto (para la hora de
+generación). Si falla, se muestra un mensaje en español y el resto de la app sigue funcionando.
+
+El PDF usa la fuente **DejaVu Sans** incluida en `climanchu/assets/fonts/` (licencia libre de Bitstream Vera/DejaVu,
+texto completo en `climanchu/assets/fonts/LICENSE_DEJAVU`), para que tildes, ñ, «→» y «−» se vean igual en cualquier
+equipo.
+
+| Archivo | Contenido |
+|---|---|
+| `climanchu/report.py` | Contenido del informe (`construir_informe`) y dibujo con ReportLab (`informe_a_pdf`) |
+| `app/informe_ui.py` | Funciones puras: estado de la app → `DatosInforme`, texto de ventana, nombre de archivo, errores → mensaje |
+| `app/recursos_view.py` | Panel *Ventana evaluada e informe* y botón de descarga |
+| `tests/test_report.py` | Contenido y PDF del informe con datos sintéticos |
+| `tests/test_informe_ui.py` | Mismas evaluaciones que en pantalla (24/48 h, real y simulación), banner de simulación, nombre en hora de Lima, ediciones y ventana reflejadas, PDF desde el pipeline demo, fallos → mensaje |
+
 ## Uso desde Python
 
 ```python
@@ -143,7 +182,7 @@ Y = m.predict(X, times, target_times=times[-48:])   # (48, 70, 35, 4): RH %, T K
 | `climanchu/data/gfs.py` | Cliente de Open-Meteo con caché (5 000 llamadas/h; cada descarga completa cuenta 221) |
 | `climanchu/forecast.py` | Flujo de punta a punta GFS → modelo → mapas de 3 km |
 | `models/` | Pesos (5 semillas de `exp08`), `static.npz` (relieve y coordenadas) y `demo_gfs.npz` (muestra GFS del reto) |
-| `tests/` | Orientación de grillas, conversión de viento, caché, predicción, exposición y priorización |
+| `tests/` | Orientación de grillas, conversión de viento, caché, predicción, exposición, priorización, recursos e informe |
 
 ## Convenciones de datos (fuente frecuente de errores)
 

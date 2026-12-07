@@ -7,10 +7,13 @@ y el formato, en `app.recursos_ui` (funciones puras con pruebas).
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 import streamlit as st
 
 from climanchu.domain import recursos as rc
 
+from . import informe_ui as inf
 from . import recursos_ui as ui
 
 
@@ -100,9 +103,71 @@ def _tabla_faltantes(filas: list[dict]) -> str:
             f'<tbody>{"".join(cuerpo)}</tbody></table></div>')
 
 
+# ----------------------------------------------------------------------------- hito 5 · informe descargable
+
+@st.cache_data(show_spinner=False, max_entries=24)
+def _pdf_cacheado(_ctx: dict, ctx_id: str, inicio: int, largo: int, huella: tuple, sim: bool, minuto: str):
+    """El PDF se regenera solo si cambian el pronóstico, la ventana, los datos de Recursos, la simulación o el minuto."""
+    ahora = datetime.strptime(minuto, "%Y%m%d%H%M").replace(tzinfo=timezone.utc)
+    return inf.preparar_informe(_ctx, inicio, largo, dict(huella), sim, ahora)
+
+
+def _panel_ventana_informe(prio: dict, horas_lima: list[str], informe_ctx: dict | None,
+                           informe_id: str) -> tuple[int, int, bool]:
+    """Controles de la ventana evaluada (hora de inicio, 24/48 h, simulación) y botón de descarga del informe."""
+    with st.container(border=True, key="h5"):
+        _html('<div class="h4-h2"><span class="h4-px">PDF</span> Ventana evaluada e informe</div>'
+              '<div class="h4-help">Controles propios de esta sección (el tablero 3D tiene los suyos y no los comparte '
+              'con esta parte de la página). Ordenan las fichas y definen la ventana del informe PDF.</div>')
+        c1, c2, c3 = st.columns([3.6, 1.25, 2.2], vertical_alignment="top")
+        with c1:
+            h = st.select_slider("Hora de inicio de la ventana (hora de Lima)", options=list(range(len(horas_lima))),
+                                 format_func=lambda k: horas_lima[k], key=ui.clave("h3hora"),
+                                 help="Solo ordena las fichas, muestra el semáforo de exposición y fija la ventana del "
+                                      "informe; no asigna bienes.")
+        with c2:
+            largos = [int(x) for x in (prio.get("largos") or [24])]
+            largo = st.radio("Largo de la ventana", largos, horizontal=True, key="h5_largo",
+                             format_func=lambda x: f"{x} h")
+        with c3:
+            sim = st.checkbox(f"Simulación didáctica: enfriar {prio.get('simC', 8):g} °C", key="h5_sim",
+                              help="Independiente del botón del tablero (que no puede avisar a esta sección). Resta "
+                                   "8 °C solo al semáforo y al informe, que lleva el rótulo SIMULACIÓN. No es el pronóstico.")
+            if sim:
+                _html('<span class="h5-sim">SIMULACIÓN · NO ES EL PRONÓSTICO</span>')
+        if informe_ctx is None:
+            _html('<div class="h4-err"><b>INFORME</b> No disponible: falta el contexto del pronóstico.</div>')
+            return h, largo, sim
+        estado = st.session_state
+        d1, d2 = st.columns([5, 2.2], vertical_alignment="center")
+        with d1:
+            _html(f'<div class="h5-inc"><b>EL INFORME INCLUIRÁ</b> '
+                  f'{ui.esc(inf.resumen_contenido(informe_ctx, h, largo, sim, estado))}</div>')
+        minuto = datetime.now(timezone.utc).strftime("%Y%m%d%H%M")
+        try:
+            res = _pdf_cacheado(informe_ctx, informe_id, int(h), int(largo), inf.huella_estado(estado), bool(sim), minuto)
+        except Exception as e:  # noqa: BLE001 - p. ej. un valor no serializable para la caché
+            res = inf.ResultadoInforme(None, "", "", f"No se pudo preparar el informe PDF. Detalle técnico: {e}")
+        with d2:
+            if res.pdf:
+                st.download_button("Descargar informe (PDF)", data=res.pdf, file_name=res.nombre, mime=inf.MIME,
+                                   key="h5_descargar", on_click="ignore", use_container_width=True,
+                                   help=f"Archivo: {res.nombre}")
+            else:
+                st.button("Descargar informe (PDF)", key="h5_descargar_off", disabled=True, use_container_width=True)
+        if res.error:
+            _html(f'<div class="h4-err"><b>INFORME</b> {ui.esc(res.error)}</div>')
+    return h, largo, sim
+
+
 @st.fragment
-def seccion_recursos(prio: dict | None, horas_lima: list[str] | None) -> None:
-    """Dibuja la sección completa. `prio` es el bloque del hito 3 (solo se lee para mostrar contexto)."""
+def seccion_recursos(prio: dict | None, horas_lima: list[str] | None, informe_ctx: dict | None = None,
+                     informe_id: str = "") -> None:
+    """Dibuja la sección completa. `prio` es el bloque del hito 3 (solo se lee para mostrar contexto).
+
+    `informe_ctx` (de `informe_ui.contexto_pronostico`) e `informe_id` (identifica ese pronóstico en la caché)
+    habilitan el informe PDF del hito 5.
+    """
     estado = st.session_state
     ui.completar_estado(estado)
     nombres = ui.nombres_demo()
@@ -122,22 +187,18 @@ def seccion_recursos(prio: dict | None, horas_lima: list[str] | None) -> None:
         calc = ui.calcular_todo(estado, nombres)
         reqs = {r.nombre: r for r in calc["reqs"]}
 
-        # --- 1. Fichas (en el orden de revisión del hito 3 para la hora elegida aquí)
+        # --- Ventana evaluada (orden de las fichas) e informe descargable (hito 5)
         ctx, orden = {}, list(range(len(nombres)))
-        t1, t2 = st.columns([3.2, 4], vertical_alignment="bottom")
-        with t1:
-            _html('<div class="h4-h2"><span class="h4-px">1</span> Fichas por comunidad</div>'
-                  '<div class="h4-help">Campo vacío = <b>no registrado</b> (pendiente de verificación, nunca 0). '
-                  'Los campos vacíos aparecen rayados.</div>')
         if prio and horas_lima:
-            with t2:
-                h = st.select_slider("Orden de revisión del hito 3 · ventana de 24 h que empieza en (hora de Lima)",
-                                     options=list(range(len(horas_lima))), format_func=lambda k: horas_lima[k],
-                                     key=ui.clave("h3hora"),
-                                     help="Control propio de esta sección (el tablero tiene el suyo). Solo ordena "
-                                          "las fichas y muestra el semáforo de exposición; no asigna bienes.")
-            ctx = ui.contexto_h3(prio, h)
+            h, largo, sim = _panel_ventana_informe(prio, horas_lima, informe_ctx, informe_id)
+            ctx = ui.contexto_h3(prio, h, largo, "sim" if sim else "real")
             orden = ui.orden_fichas(nombres, ctx)
+
+        # --- 1. Fichas (en el orden de revisión del hito 3 para la ventana elegida arriba)
+        _html('<div class="h4-h2"><span class="h4-px">1</span> Fichas por comunidad</div>'
+              '<div class="h4-help">Campo vacío = <b>no registrado</b> (pendiente de verificación, nunca 0). '
+              'Los campos vacíos aparecen rayados. Orden y semáforo: prioridad de revisión del hito 3 para la ventana '
+              'elegida arriba.</div>')
         for fila in range(0, len(orden), 3):
             cols = st.columns(3)
             for col, i in zip(cols, orden[fila:fila + 3]):
