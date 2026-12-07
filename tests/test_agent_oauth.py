@@ -355,6 +355,22 @@ def test_post_sin_csrf_o_con_origen_ajeno_se_rechaza(env):
     assert env.c.post("/oauth/consent", data=d, headers={"Referer": PUB + "/oauth/consent"}).status_code == 303   # Referer válido
 
 
+def test_origen_null_de_un_navegador_real_se_acepta_solo_si_es_del_mismo_origen(env):
+    """Regresión: con Referrer-Policy no-referrer los navegadores envían 'Origin: null'. Debe aceptarse SOLO si el propio
+    navegador declara Sec-Fetch-Site: same-origin; un iframe aislado de otro sitio también envía 'null' y no debe pasar."""
+    cid = registrar(env.c).json()["client_id"]
+    _, ch = pkce()
+    consent = autorizar(env.c, cid, ch).headers["location"].replace(PUB, "")
+    pag = env.c.get(consent)
+    d = {"next": campo(pag.text, "next"), "csrf": campo(pag.text, "csrf"), "password": CLAVE}
+    assert env.c.post("/oauth/login", data=d, headers={"Origin": "null", "Sec-Fetch-Site": "cross-site"}).status_code == 400
+    assert env.c.post("/oauth/login", data=d, headers={"Origin": "null"}).status_code == 400                      # sin otra señal
+    assert env.c.post("/oauth/login", data=d, headers={"Origin": "null", "Referer": "https://atacante.example.net/x"}).status_code == 400
+    assert env.c.post("/oauth/login", data=d, headers={"Sec-Fetch-Site": "same-site"}).status_code == 400
+    assert env.c.post("/oauth/login", data=d, headers={"Origin": "null", "Sec-Fetch-Site": "same-origin"}).status_code == 303
+    assert env.c.post("/oauth/login", data={**d, "password": "mal"}, headers={"Origin": "https://atacante.example.net", "Sec-Fetch-Site": "same-origin"}).status_code == 400
+
+
 def test_un_token_csrf_de_otra_solicitud_no_sirve(env):
     cid, v, c1 = flujo_hasta_consentimiento(env)
     _, ch = pkce()
@@ -430,7 +446,7 @@ def test_las_paginas_llevan_cabeceras_anti_clickjacking_y_sin_cache(env):
     r = env.c.get(autorizar(env.c, cid, ch).headers["location"].replace(PUB, ""))
     h = {k.lower(): v for k, v in r.headers.items()}
     assert h["x-frame-options"] == "DENY" and "frame-ancestors 'none'" in h["content-security-policy"]
-    assert "no-store" in h["cache-control"] and h["referrer-policy"] == "no-referrer"
+    assert "no-store" in h["cache-control"] and h["referrer-policy"] == "same-origin"
     assert "script-src" not in h["content-security-policy"] and "default-src 'none'" in h["content-security-policy"]
 
 

@@ -19,7 +19,7 @@ CABECERAS = {
     "Cache-Control": "no-store", "Pragma": "no-cache",
     "X-Frame-Options": "DENY",                                   # el consentimiento no puede incrustarse (clickjacking)
     "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; frame-ancestors 'none'",
-    "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "same-origin", "X-Content-Type-Options": "nosniff",
 }
 
 
@@ -46,10 +46,17 @@ def ui_routes(provider) -> list[Route]:
         return provider.sesiones.leer(request.cookies.get(COOKIE))
 
     def origen_ok(request: Request) -> bool:
-        """Defensa en profundidad contra CSRF: el POST debe venir de este mismo origen."""
+        """Defensa en profundidad contra CSRF: el POST debe venir de este mismo origen.
+
+        Un navegador envía `Origin` con el origen real. Si falta o vale "null" (ocurre con ciertas políticas de
+        referencia y con iframes aislados), solo se acepta si el propio navegador declara `Sec-Fetch-Site: same-origin`
+        (cabecera que ninguna página puede falsificar) o si el `Referer` es de este origen.
+        """
         o = request.headers.get("origin")
-        if o is not None:
+        if o not in (None, "null"):
             return o.rstrip("/") == origen
+        if request.headers.get("sec-fetch-site") == "same-origin":
+            return True
         ref = request.headers.get("referer")
         return bool(ref) and urlparse(ref)._replace(path="", query="", fragment="").geturl().rstrip("/") == origen
 
