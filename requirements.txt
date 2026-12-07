@@ -1,0 +1,7 @@
+# Núcleo (hito 1). Probado con Python 3.13.
+numpy==2.5.3
+torch==2.15.0        # instalar la versión CPU: pip install torch --index-url https://download.pytorch.org/whl/cpu
+requests==2.34.2
+pytest==9.1.1        # solo para las pruebas
+# Interfaz (hito 2)
+streamlit==1.68.0
