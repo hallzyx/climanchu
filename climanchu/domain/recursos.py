@@ -12,6 +12,7 @@ están PENDIENTES DE CONFIRMAR contra la normativa vigente. Son configurables.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 # ----------------------------------------------------------------------------- referencias
@@ -77,6 +78,7 @@ class Faltante:
     cobertura: float | None             # 0..1 (None si no hay requerido)
     incompleto: bool                    # hay comunidades pendientes: el requerido es un MÍNIMO conocido
     comunidades_pendientes: list[str] = field(default_factory=list)
+    exceso_comprometido: int = 0        # cuánto se comprometió por encima de lo disponible (dato a revisar)
 
 
 class DatoInvalido(ValueError):
@@ -87,7 +89,13 @@ class DatoInvalido(ValueError):
 def _entero_no_negativo(x, campo: str) -> int | None:
     if x is None:
         return None
-    if isinstance(x, bool) or int(x) != x:
+    if isinstance(x, bool):
+        raise DatoInvalido(f"{campo}: debe ser un número entero")
+    try:
+        entero = int(x) == x
+    except (ValueError, OverflowError):      # NaN o infinito
+        entero = False
+    if not entero:
         raise DatoInvalido(f"{campo}: debe ser un número entero")
     x = int(x)
     if x < 0:
@@ -146,8 +154,8 @@ def requerimiento_comunidad(f: Ficha, por_persona: dict[str, int | None] | None 
         if personas is None or pp is None:
             req[bien] = None
         else:
-            req[bien] = int(round(personas * pp))
-    if personas_ok and f.zona_fria and refs.get(FRAZADA, {}).get("max_zona_fria"):
+            req[bien] = math.ceil(round(personas * pp, 9))   # hacia arriba; round() evita 10.000000000000002
+    if f.zona_fria and refs.get(FRAZADA, {}).get("max_zona_fria"):
         tope = refs[FRAZADA]["max_zona_fria"]
         avisos.append(f"Zona fría: la referencia admite hasta {tope} frazadas por persona; el evaluador decide "
                       "si corresponde reforzar según la necesidad real.")
@@ -177,7 +185,8 @@ def calcular_faltantes(requerimientos: list[Requerimiento],
         falt = None if requerido is None else max(0, requerido - neto)
         cob = None if not requerido else min(1.0, neto / requerido)
         pendientes = sorted(set(pend) | set(sin_cifra))
-        out[bien] = Faltante(bien, requerido, disp, comp, neto, falt, cob, bool(pendientes), pendientes)
+        out[bien] = Faltante(bien, requerido, disp, comp, neto, falt, cob, bool(pendientes), pendientes,
+                             exceso_comprometido=max(0, comp - disp))
     return out
 
 

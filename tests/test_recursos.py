@@ -105,3 +105,36 @@ def test_datos_demo_estan_marcados_y_incluyen_un_caso_pendiente():
     inv = rc.inventario_demo()
     r = rc.calcular_faltantes(reqs, inv["disponible"], inv["comprometido"])
     assert r[rc.FRAZADA].incompleto and r[rc.FRAZADA].requerido == 60 + 50 + 28 + 50 + 70
+
+
+# ----------------------------------------------------------------------------- regresiones (revisión hito 4)
+def test_redondeo_hacia_arriba_no_deja_corto():
+    r = rc.requerimiento_comunidad(ficha("A", 7), por_persona={rc.CARPA: 0.2})     # 1.4 -> 2
+    assert r.requerido[rc.CARPA] == 2
+    r2 = rc.requerimiento_comunidad(ficha("A", 5), por_persona={rc.CARPA: 0.5})    # 2.5 -> 3 (no 2)
+    assert r2.requerido[rc.CARPA] == 3
+
+
+def test_redondeo_no_se_infla_por_error_de_punto_flotante():
+    r = rc.requerimiento_comunidad(ficha("A", 50), por_persona={rc.CARPA: 0.2})    # 10.000000000000002 -> 10
+    assert r.requerido[rc.CARPA] == 10
+
+
+@pytest.mark.parametrize("valor", [float("nan"), float("inf")])
+def test_nan_e_infinito_son_dato_invalido_en_espanol(valor):
+    with pytest.raises(rc.DatoInvalido, match="entero"):
+        rc.requerimiento_comunidad(rc.Ficha("X", valor, 0, "basico"))
+    with pytest.raises(rc.DatoInvalido):
+        rc.calcular_faltantes([], {rc.FRAZADA: valor})
+
+
+def test_comprometido_mayor_que_disponible_se_marca():
+    reqs = [rc.requerimiento_comunidad(ficha("A", 100))]
+    f = rc.calcular_faltantes(reqs, {rc.FRAZADA: 10}, {rc.FRAZADA: 50})[rc.FRAZADA]
+    assert f.neto == 0 and f.exceso_comprometido == 40
+    assert rc.calcular_faltantes(reqs, {rc.FRAZADA: 100}, {rc.FRAZADA: 50})[rc.FRAZADA].exceso_comprometido == 0
+
+
+def test_aviso_de_zona_fria_aparece_aunque_falte_poblacion():
+    r = rc.requerimiento_comunidad(rc.Ficha("X", None, None, "sin_dato", zona_fria=True))
+    assert r.estado == "pendiente" and any("hasta 3 frazadas" in a for a in r.avisos)
