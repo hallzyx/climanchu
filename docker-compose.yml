@@ -2,11 +2,14 @@
 #   - climanchu      : la app (Streamlit), puerto interno 8501
 #   - climanchu-mcp  : el servidor para agentes (MCP + login OAuth propio), puerto interno 8765
 # Traefik enruta por la red `dokploy-network`: los servicios usan `expose` y NO publican puertos en el host.
-# En la pestaña "Domains" de Dokploy crea DOS dominios: climanchu -> 8501 y climanchu-mcp -> 8765 (https).
+# Un SOLO dominio: la app en "/" (dominio creado en la pestaña "Domains" de Dokploy: climanchu -> 8501) y el MCP en
+# <dominio>/mcp, enrutado por las etiquetas de Traefik de climanchu-mcp (requiere CLIMANCHU_DOMAIN en el .env).
 #
 # El servicio climanchu-mcp se niega a arrancar SIN autenticación configurada (falla cerrado) y la app NO depende de él:
 # si no lo configuras todavía, la app funciona igual. Variables del servicio de agentes (pestaña "Environment"; ver docs/AGENTES.md):
-#   CLIMANCHU_PUBLIC_URL=https://mcp.tu-dominio.com           (obligatoria; debe coincidir con el dominio de climanchu-mcp)
+#   CLIMANCHU_DOMAIN=climanchu.tu-dominio.com                 (obligatoria para las etiquetas; solo el host)
+#   CLIMANCHU_PUBLIC_URL=https://climanchu.tu-dominio.com     (obligatoria; el mismo dominio, sin /mcp ni barra final)
+#   TRAEFIK_ENTRYPOINT / TRAEFIK_CERTRESOLVER                 (opcionales; por defecto websecure / letsencrypt)
 #   CLIMANCHU_AUTH_PROVIDERS=dueno,apikey                     (obligatoria)
 #
 #   Inicio de sesión con TU contraseña, en una página de este mismo servicio (lo que usan los conectores, p. ej. Claude):
@@ -71,6 +74,18 @@ services:
           memory: 2g
     volumes:
       - climanchu-oauth:/data           # clientes y tokens del servidor de autorización (solo hashes); sin él, se pierden al reiniciar
+    # MISMO dominio que la app: Traefik manda a este servicio solo las rutas del MCP y del OAuth; el resto (/) va a Streamlit.
+    # Define CLIMANCHU_DOMAIN (solo el host, sin https://) en el .env. En la pestaña "Domains" de Dokploy crea ÚNICAMENTE el
+    # dominio de la app (climanchu -> 8501, path /); NO crees dominio para climanchu-mcp (lo enrutan estas etiquetas).
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=dokploy-network
+      - "traefik.http.routers.climanchu-mcp.rule=Host(`${CLIMANCHU_DOMAIN:-localhost}`) && (PathPrefix(`/mcp`) || PathPrefix(`/oauth`) || PathPrefix(`/authorize`) || PathPrefix(`/token`) || PathPrefix(`/register`) || PathPrefix(`/revoke`) || PathPrefix(`/.well-known`))"
+      - traefik.http.routers.climanchu-mcp.priority=100
+      - traefik.http.routers.climanchu-mcp.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.climanchu-mcp.tls=true
+      - traefik.http.routers.climanchu-mcp.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      - traefik.http.services.climanchu-mcp.loadbalancer.server.port=8765
     networks:
       - dokploy-network
 

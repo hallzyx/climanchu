@@ -32,20 +32,20 @@ fuente de demostración los datos son de julio de 2024; y la decisión final es 
 ## Conectar Claude (OAuth con tu propio inicio de sesión)
 
 1. Despliega el servicio con el proveedor `oauth_server` configurado (ver «Configurar al dueño»).
-2. En Claude (web o escritorio): *Ajustes → Conectores → Añadir conector personalizado*, y pega la URL **`https://mcp.tu-dominio.com/mcp`**.
+2. En Claude (web o escritorio): *Ajustes → Conectores → Añadir conector personalizado*, y pega la URL **`https://climanchu.tu-dominio.com/mcp`**.
 3. Claude recibe un 401 con la dirección de los metadatos, descubre que el servidor de autorización es **tu propio dominio**,
-   se registra solo (registro dinámico de clientes) y te redirige a `https://mcp.tu-dominio.com/oauth/consent?...`.
+   se registra solo (registro dinámico de clientes) y te redirige a `https://climanchu.tu-dominio.com/oauth/consent?...`.
 4. Esa página te pide **tu contraseña** (solo la primera vez por sesión) y luego una pantalla de **consentimiento**: qué
    aplicación se conecta, **a dónde volverá** y que será de **solo lectura**. Pulsas *Aprobar*.
 5. Claude vuelve con el acceso. No pegas ninguna clave.
 
-**Gestión:** en `https://mcp.tu-dominio.com/oauth/apps` ves las aplicaciones conectadas, revocas una o todas y cierras sesión.
+**Gestión:** en `https://climanchu.tu-dominio.com/oauth/apps` ves las aplicaciones conectadas, revocas una o todas y cierras sesión.
 Desde la terminal: `python -m climanchu.agent owner revoke-all --db /ruta/oauth.db`.
 
 Con Claude Code (confirma la sintaxis con `claude mcp add --help`):
 ```bash
-claude mcp add --transport http climanchu https://mcp.tu-dominio.com/mcp        # luego autentica con /mcp (OAuth)
-claude mcp add --transport http climanchu https://mcp.tu-dominio.com/mcp --header "Authorization: Bearer clm_..."   # con clave de API
+claude mcp add --transport http climanchu https://climanchu.tu-dominio.com/mcp        # luego autentica con /mcp (OAuth)
+claude mcp add --transport http climanchu https://climanchu.tu-dominio.com/mcp --header "Authorization: Bearer clm_..."   # con clave de API
 ```
 
 ## Otros modos de conexión
@@ -75,7 +75,8 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"      # secreto de s
 
 Variables del servicio (en Dokploy, pestaña *Environment*; usa los valores tal cual, sin comillas):
 ```
-CLIMANCHU_PUBLIC_URL=https://mcp.tu-dominio.com
+CLIMANCHU_DOMAIN=climanchu.tu-dominio.com
+CLIMANCHU_PUBLIC_URL=https://climanchu.tu-dominio.com
 CLIMANCHU_AUTH_PROVIDERS=dueno
 CLIMANCHU_AUTH_DUENO_KIND=oauth_server
 CLIMANCHU_AUTH_DUENO_PASSWORD_HASH=scrypt:32768:8:1:...
@@ -114,7 +115,7 @@ Cada método de inicio de sesión es un **proveedor** (`AuthProvider`) de un *ti
 
 | Variable | Significado |
 |---|---|
-| `CLIMANCHU_PUBLIC_URL` | URL pública del servidor (sin ruta), p. ej. `https://mcp.tu-dominio.com`. **Obligatoria con autenticación**; https |
+| `CLIMANCHU_PUBLIC_URL` | URL pública del servidor (sin ruta), p. ej. `https://climanchu.tu-dominio.com`. **Obligatoria con autenticación**; https |
 | `CLIMANCHU_AUTH_PROVIDERS` | Nombres de las instancias activas, separados por comas. **Si está vacía, el servidor no arranca** |
 | `CLIMANCHU_AUTH_<NOMBRE>_KIND` | `jwt` (por defecto), `api_key` u `oauth_server` |
 | `…_PASSWORD_HASH`, `…_SESSION_SECRET`, `…_DB` | (`oauth_server`) hash de la contraseña, secreto de sesión (≥ 16 caracteres) y ruta de la base SQLite |
@@ -150,7 +151,7 @@ Cada método de inicio de sesión es un **proveedor** (`AuthProvider`) de un *ti
 El `docker-compose.yml` de la raíz define los dos servicios: `climanchu` (la app, puerto 8501) y `climanchu-mcp` (agentes, puerto 8765; misma imagen,
 otro comando, `expose`, `dokploy-network` y un volumen para la base de tokens).
 1. Crea **un** servicio *Compose* con `./docker-compose.yml`.
-2. En *Domains* crea **dos dominios** con HTTPS: `climanchu` → `8501` y `climanchu-mcp` → `8765` (el segundo debe coincidir con `CLIMANCHU_PUBLIC_URL`).
+2. En *Domains* crea **un solo dominio** con HTTPS: `climanchu` → `8501`, path `/`. El MCP y el OAuth salen por el mismo dominio: las etiquetas de Traefik de `climanchu-mcp` enrutan `/mcp`, `/oauth`, `/authorize`, `/token`, `/register`, `/revoke` y `/.well-known`. No crees dominio para `climanchu-mcp`. Define `CLIMANCHU_DOMAIN` (solo el host, sin `https://`) y `CLIMANCHU_PUBLIC_URL` (con `https://`, sin `/mcp`). Si tu Traefik no usa `websecure`/`letsencrypt`, ajusta `TRAEFIK_ENTRYPOINT` / `TRAEFIK_CERTRESOLVER`.
 3. En *Environment* define las variables de arriba. **Si faltan, `climanchu-mcp` se detiene** (falla cerrado) y se reiniciará en bucle, pero **la app no depende de él y sigue funcionando**.
 El healthcheck de agentes usa `/health` (público y sin datos). **Sin el volumen**, los clientes y tokens se pierden al reiniciar y Claude tendrá que reconectarse.
 

@@ -223,7 +223,7 @@ docker run --rm -p 8501:8501 climanchu        # http://localhost:8501
 
 **En Dokploy (Docker Compose, con `expose`):** un solo servicio con los dos contenedores (la app y el servidor para agentes).
 1. *Create Service → Compose*, origen GitHub `hallzyx/climanchu`, rama `main`, archivo `./docker-compose.yml`.
-2. Pestaña *Domains*, **dos dominios** con HTTPS: servicio `climanchu` → puerto `8501` (la app) y servicio `climanchu-mcp` → puerto `8765` (agentes).
+2. Pestaña *Domains*, **un solo dominio** con HTTPS: servicio `climanchu` → puerto `8501`, path `/`. El MCP comparte ese dominio (`https://<dominio>/mcp`) y lo enrutan las etiquetas de Traefik de `climanchu-mcp`: **no crees dominio para ese servicio**; define `CLIMANCHU_DOMAIN` (solo el host) en *Environment*.
 3. *Environment*: las variables del servicio de agentes (ver `docs/AGENTES.md`). Sin ellas `climanchu-mcp` se detiene por seguridad, **pero la app funciona igual**.
 4. *Deploy*. Los healthchecks usan `/_stcore/health` (app) y `/health` (agentes).
 
