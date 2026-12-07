@@ -20,7 +20,8 @@ COPY models ./models
 COPY .streamlit ./.streamlit
 
 # 3) Usuario sin privilegios; /app debe ser escribible (caché del GFS: gfs_cache.npz)
-RUN useradd --create-home --uid 10001 climanchu && chown -R climanchu:climanchu /app
+RUN useradd --create-home --uid 10001 climanchu \
+ && mkdir -p /data && chown -R climanchu:climanchu /app /data
 USER climanchu
 
 # Puerto interno. Traefik enruta hacia él: NO se publica en el host.

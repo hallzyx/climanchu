@@ -3,10 +3,17 @@
 #
 # Variables (pestaña "Environment" del servicio en Dokploy; ver docs/AGENTES.md):
 #   CLIMANCHU_PUBLIC_URL=https://mcp.tu-dominio.com           (obligatoria)
-#   CLIMANCHU_AUTH_PROVIDERS=apikey,claude                    (obligatoria: sin proveedores el servidor NO arranca)
+#   CLIMANCHU_AUTH_PROVIDERS=dueno,apikey                     (obligatoria: sin proveedores el servidor NO arranca)
+#
+#   Inicio de sesión con TU contraseña, en una página de este mismo servicio (lo que usan los conectores, p. ej. Claude):
+#   CLIMANCHU_AUTH_DUENO_KIND=oauth_server
+#   CLIMANCHU_AUTH_DUENO_PASSWORD_HASH=scrypt:...             (genéralo con: python -m climanchu.agent owner hash-password)
+#   CLIMANCHU_AUTH_DUENO_SESSION_SECRET=<texto aleatorio de 32+ caracteres, sin '$' ni comillas>
+#   CLIMANCHU_AUTH_DUENO_DB=/data/oauth.db                    (ya apunta al volumen de abajo)
+#
+#   Clave de API opcional (agentes que no usan OAuth, p. ej. Claude Code con --header):
 #   CLIMANCHU_AUTH_APIKEY_KIND=api_key
 #   CLIMANCHU_AUTH_APIKEY_KEYS=etiqueta:sha256hex             (hash generado con: python -m climanchu.agent keys new --label x)
-#   CLIMANCHU_AUTH_CLAUDE_ISSUER=https://tu-idp/realms/...    (servidor de autorización OAuth/OIDC)
 services:
   climanchu-mcp:
     build:
@@ -22,6 +29,7 @@ services:
     environment:
       CLIMANCHU_SOURCE: "demo"          # 'live' solo cuando el modo en vivo esté validado
       CLIMANCHU_PORT: "8765"
+      CLIMANCHU_AUTH_DUENO_DB: "/data/oauth.db"
       OMP_NUM_THREADS: "2"
       MKL_NUM_THREADS: "2"
     healthcheck:
@@ -34,8 +42,13 @@ services:
       resources:
         limits:
           memory: 2g
+    volumes:
+      - climanchu-oauth:/data           # clientes y tokens del servidor de autorización (solo hashes); sin él, se pierden al reiniciar
     networks:
       - dokploy-network
+
+volumes:
+  climanchu-oauth:
 
 networks:
   dokploy-network:
