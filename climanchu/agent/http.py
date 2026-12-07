@@ -31,15 +31,16 @@ class BearerAuthMiddleware:
     """ASGI puro. Exige `Authorization: Bearer` válido en todo salvo /health y /.well-known/*."""
 
     def __init__(self, app: ASGIApp, verifier: CompositeVerifier, *, required_scope: str = "",
-                 resource_metadata_url: str | None = None) -> None:
+                 resource_metadata_url: str | None = None, public_prefixes: tuple[str, ...] = ()) -> None:
         self.app, self.verifier, self.scope_req, self.prm = app, verifier, required_scope, resource_metadata_url
+        self.public_prefixes = tuple(public_prefixes)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
         path = scope.get("path", "")
-        if path in RUTAS_PUBLICAS or path.startswith(PREFIJO_PUBLICO) or scope["method"] == "OPTIONS" and path.startswith(PREFIJO_PUBLICO):
+        if path in RUTAS_PUBLICAS or path.startswith(PREFIJO_PUBLICO) or any(path.startswith(x) for x in self.public_prefixes):
             await self.app(scope, receive, send)
             return
         token = _bearer(scope)
@@ -122,6 +123,9 @@ def build_http_app(settings: Settings, tools: AgentTools, verifier: CompositeVer
         prm_url = str(build_resource_metadata_url(recurso))
 
     if verifier and verifier.providers:
-        return BearerAuthMiddleware(app, verifier, required_scope=settings.required_scope, resource_metadata_url=prm_url)
+        # Rutas propias de los proveedores (p. ej. login y /token del servidor de autorización embebido)
+        app.router.routes[:0] = verifier.routes()
+        return BearerAuthMiddleware(app, verifier, required_scope=settings.required_scope, resource_metadata_url=prm_url,
+                                    public_prefixes=verifier.public_prefixes)
     log.warning("SERVIDOR SIN AUTENTICACIÓN (solo localhost): úsalo únicamente para pruebas")
     return app

@@ -6,6 +6,8 @@ Configuración (todas las variables empiezan con CLIMANCHU_AUTH_):
   jwt:      _ISSUER, _AUDIENCE (por defecto la URL del recurso), _JWKS_URL (opcional; si falta se descubre),
             _ALGORITHMS (por defecto RS256,ES256)
   api_key:  _KEYS=etiqueta:sha256hex,otra:sha256hex
+  oauth_server (servidor de autorización de un solo dueño, embebido): _PASSWORD_HASH (obligatoria), _SESSION_SECRET
+            (recomendada, >= 16 caracteres), _DB (ruta SQLite; por defecto .climanchu/oauth.db)
 """
 from __future__ import annotations
 
@@ -42,6 +44,30 @@ def _api_key(name: str, get, recurso: str | None) -> AuthProvider:
     return StaticKeyProvider(name, [k for k in (get("KEYS", "") or "").split(",") if k.strip()])
 
 
+@register_kind("oauth_server")
+def _oauth_server(name: str, get, recurso: str | None) -> AuthProvider:
+    """Servidor de autorización de UN SOLO DUEÑO embebido (login con contraseña + consentimiento por conector)."""
+    import os
+    import secrets
+    import warnings
+
+    from ..oauth.provider import OwnerOAuthProvider
+    from ..oauth.store import Almacen
+    if not recurso:
+        raise AuthConfigError(f"'{name}' (oauth_server) requiere CLIMANCHU_PUBLIC_URL")
+    ph = get("PASSWORD_HASH", "") or ""
+    if not ph:
+        raise AuthConfigError(f"'{name}' (oauth_server) requiere PASSWORD_HASH (genéralo con: python -m climanchu.agent owner hash-password)")
+    sec = get("SESSION_SECRET", "") or ""
+    if not sec:
+        warnings.warn(f"'{name}': sin SESSION_SECRET; las sesiones del dueño se reinician con cada arranque", stacklevel=2)
+        sec = secrets.token_urlsafe(32)
+    publica = recurso[:-4] if recurso.endswith("/mcp") else recurso
+    ruta = get("DB", os.path.join(".climanchu", "oauth.db")) or os.path.join(".climanchu", "oauth.db")
+    return OwnerOAuthProvider(name, public_url=publica, resource_url=recurso, almacen=Almacen(ruta), password_hash=ph,
+                              session_secret=sec.encode("utf-8"))
+
+
 def build_providers(env: Mapping[str, str], recurso: str | None) -> list[AuthProvider]:
     """Construye los proveedores activos. Lanza AuthConfigError si algo es inválido (fallar fuerte, no abrir)."""
     nombres = [n.strip().lower() for n in (env.get("CLIMANCHU_AUTH_PROVIDERS", "") or "").split(",") if n.strip()]
@@ -65,6 +91,13 @@ class CompositeVerifier:
 
     def __init__(self, providers: list[AuthProvider]) -> None:
         self.providers = providers
+
+    def routes(self) -> list:
+        return [r for p in self.providers for r in p.routes()]
+
+    @property
+    def public_prefixes(self) -> tuple[str, ...]:
+        return tuple(x for p in self.providers for x in p.public_prefixes())
 
     @property
     def issuers(self) -> list[str]:

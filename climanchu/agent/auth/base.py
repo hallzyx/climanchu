@@ -35,6 +35,14 @@ class AuthProvider(ABC):
         """Emisor OAuth que se publica en los metadatos de recurso protegido (None si el método no es OAuth)."""
         return None
 
+    def routes(self) -> list:
+        """Rutas HTTP propias del proveedor (p. ej. las de un servidor de autorización embebido). Por defecto, ninguna."""
+        return []
+
+    def public_prefixes(self) -> tuple[str, ...]:
+        """Prefijos de ruta que deben ser accesibles SIN token (login, /token, etc.). Por defecto, ninguno."""
+        return ()
+
     @abstractmethod
     async def verify(self, token: str) -> AccessToken | None:
         ...
