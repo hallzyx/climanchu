@@ -114,12 +114,12 @@ PAGINAS.update({
     "ayuda": st.Page(_pagina(ayuda.render, "ayuda"), title="Cómo se lee", icon=styles.ic("ayuda"), url_path="ayuda"),
     "agentes": st.Page(_pagina(agentes.render, "agentes"), title="Conectar un agente", icon=styles.ic("agente"),
                        url_path="agentes"),
-    # Slides y notas del orador para abrir el video del jurado (antes de «Sistema de diseño»).
+    # Slides y notas del orador para el video del jurado. OCULTA del menú: solo se entra escribiendo /ppt en la URL.
     "ppt": st.Page(_pagina(presentacion.render, "ppt"), title="Presentación", icon=styles.ic("presentacion"),
-                   url_path="ppt"),
-    # Última y discreta: documenta tokens, iconos, componentes y motivos andinos (para quien mantiene la app).
+                   url_path="ppt", visibility="hidden"),
+    # Documenta tokens, iconos, componentes y motivos andinos (para quien mantiene la app). OCULTA del menú: solo /diseno.
     "diseno": st.Page(_pagina(diseno.render, "diseno"), title="Sistema de diseño", icon=styles.ic("diseno"),
-                      url_path="diseno"),
+                      url_path="diseno", visibility="hidden"),
 })
 pagina = st.navigation(list(PAGINAS.values()), position="hidden" if GRABANDO else "top")
 if GRABANDO and pagina.url_path != "ppt":           # el modo grabación solo existe en /ppt

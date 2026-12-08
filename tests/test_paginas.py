@@ -414,3 +414,21 @@ def test_inicio_enmarca_el_mapa_como_ventana(app):
     h = _html(app)
     assert 'class="cm-ventana"' in h and "Mapa 3D" in h
     assert ".st-key-cm_mapa{" in styles.CSS
+
+
+def test_ppt_y_diseno_existen_por_url_pero_no_salen_en_el_menu():
+    """«Presentación» y «Sistema de diseño» son accesibles escribiendo su ruta, pero no aparecen en la navegación."""
+    import ast
+    src = (RAIZ_APP / "app.py").read_text(encoding="utf-8") if "RAIZ_APP" in globals() else None
+    if src is None:
+        from pathlib import Path
+        src = (Path(__file__).resolve().parents[1] / "app" / "app.py").read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    ocultas, visibles = set(), set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "Page":
+            kw = {k.arg: k.value for k in n.keywords}
+            url = kw["url_path"].value
+            (ocultas if "visibility" in kw and kw["visibility"].value == "hidden" else visibles).add(url)
+    assert ocultas == {"ppt", "diseno"}
+    assert {"inicio", "ruta", "recursos", "informe", "ayuda", "agentes"} <= visibles
