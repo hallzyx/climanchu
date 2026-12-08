@@ -35,7 +35,7 @@ button{font:inherit}
 #main{flex:1;min-height:0;display:flex;gap:8px}
 #stage{position:relative;flex:1;min-width:0;overflow:hidden;border-radius:var(--r2);border:1px solid var(--line);
   background:radial-gradient(ellipse at 50% 40%, var(--s1) 0%, var(--sunk) 75%)}
-#stage canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+#stage canvas{position:relative;display:block;width:100%;height:100%;cursor:grab;touch-action:none}
 #stage canvas:active{cursor:grabbing}
 #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .lbl{position:absolute;transform:translate(-50%,-100%);display:flex;align-items:center;gap:5px;padding:2px 3px 2px 3px;
@@ -105,6 +105,18 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 #demo{font-weight:700;font-size:13px;letter-spacing:.04em;color:var(--tinta);background:var(--papel);
   border-left:6px solid var(--naranja);border-radius:var(--r1);padding:4px 8px;white-space:nowrap}
 #simchip{font-weight:700;font-size:13px;color:var(--tinta);background:var(--papel);border-radius:var(--r1);padding:4px 8px}
+/* ---------- filtro de noche (app/noche.py): SOLO la escena 3D. Cielo, crepúsculo y estrellas son capas BAJO el lienzo;
+   las etiquetas, la leyenda, los controles y la ficha no se filtran (mismo contraste de día y de noche). */
+.sky{position:absolute;inset:0;pointer-events:none;opacity:0}
+#sky{background:radial-gradient(ellipse at 50% 35%, var(--noche-cielo-alto) 0%, var(--noche-cielo) 72%)}
+#dusk{background:linear-gradient(180deg, var(--noche-crepusculo) 0%, transparent 55%)}
+#bNight{display:inline-flex;align-items:center;gap:6px;padding:6px 10px}
+#bNight svg{width:16px;height:16px;flex:none;color:var(--noche-luna)}
+#bNight .nv{font-weight:400;color:var(--muted)}
+#bNight .ns{display:none}
+#bNight .nl{min-width:5.7em;text-align:left}   /* «automático» y «apagado» ocupan lo mismo: la barra no salta */
+#bNight.on{background:var(--noche-chip)}
+#bNight[aria-checked="false"] svg{opacity:.5}
 @media (prefers-reduced-motion:reduce){*{transition:none !important}}
 /* ---------- pantallas estrechas: barra arriba en dos renglones, leyenda compacta, ficha como hoja inferior */
 @media (max-width:640px){
@@ -122,6 +134,8 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
   .lbl .sem{width:18px;height:18px}
   #time{gap:8px}
   #hlabel small{display:none}
+  #bNight{font-size:13.5px;padding:6px 8px}
+  #bNight .nl{display:none} #bNight .ns{display:inline}
   #legscale{width:130px}
   #legnote{display:none}
   #levels{gap:2px 10px}
@@ -154,6 +168,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 
   <div id="main">
     <div id="stage">
+      <div class="sky" id="sky" aria-hidden="true"></div><div class="sky" id="dusk" aria-hidden="true"></div><div class="sky" id="stars" aria-hidden="true"></div>
       <div id="labels"></div>
       <div id="rose" title="Orientación: la flecha apunta al norte" role="img" aria-label="Rosa de orientación">
         <svg viewBox="-23 -23 46 46" aria-hidden="true"><g id="needle">
@@ -173,6 +188,9 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
     <button class="btn" id="play" aria-label="Reproducir las 48 h">▶</button>
     <input id="hour" type="range" min="0" max="47" value="0" aria-label="Hora del pronóstico (Lima)">
     <div id="hlabel">–</div>
+    <button class="btn" id="bNight" role="switch" aria-checked="true" title="El mapa se ve de noche según la hora de Lima (solo la apariencia: los datos no cambian). Pulsa para verlo siempre de día.">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14.5 2.5a9.5 9.5 0 1 0 7 15.9A8 8 0 0 1 14.5 2.5z"/></svg>
+      <span>Noche:</span><span class="nv"><span class="nl">automático</span><span class="ns">auto</span></span></button>
     <span id="demo" hidden title="GFS real del reto, julio 2024">DATOS DE DEMOSTRACIÓN</span>
   </div>
   <div class="bar" id="foot">
@@ -238,7 +256,7 @@ const LV = [ // 0 rojo, 1 ámbar, 2 verde, 3 pendiente. Siempre color + símbolo
   {name:'VERDE', sym:'o', desc:'sin exposición destacada', key:'Verde', fill:'--verde-f'},
   {name:'PENDIENTE', sym:'?', desc:'faltan datos: verificar', key:'Pendiente (verificar)', fill:'--pend-f'}];
 const LVKEY = {rojo:0, ambar:1, verde:2, pendiente:3};
-const S = {h:Math.min(H-1, INI.h||0), layer:'T', mix:0, mixGoal:1, sel:-1, userSel:false, playing:false, hover:-1, view:'3d', open:false, dragged:false};
+const S = {hAt:0, h:Math.min(H-1, INI.h||0), layer:'T', mix:0, mixGoal:1, sel:-1, userSel:false, playing:false, hover:-1, view:'3d', open:false, dragged:false};
 function step(){ return PR.pasos[S.h] || null; }
 function sem(n, cls){ const l=LV[n]; return '<span class="sem n'+n+(cls?' '+cls:'')+'" role="img" aria-label="'+l.name+'" title="'+l.name+': '+l.desc+'">'+l.sym+'</span>'; }
 function niveles(s){ return esc(s).replace(/'(rojo|ambar|verde|pendiente)'/g, (_,k)=>LV[LVKEY[k]].name).replace(/(\d)\.(\d)/g,'$1,$2').replace(/-(\d)/g,'−$1'); }
@@ -264,7 +282,7 @@ for(let i=0;i<N;i++){ const r=Math.floor(i/NC), c=i%NC, b=bc[BLOCK[i]]; const d=
 function kOf(i,mix){ let k=Math.min(1,Math.max(0,(mix-delay[i])/0.55)); return k*k*(3-2*k); }
 function hNow(i){ const k=kOf(i,S.mix); return hG[i]+(hM[i]-hG[i])*k; }
 
-let renderer, scene, camera, mesh, geo, colM, colG, arrows, hoverBox, selBox, beacons=[];
+let renderer, scene, camera, mesh, geo, colM, colG, arrows, hoverBox, selBox, beacons=[], baseMats=[];
 function fail(msg){ const e=$('err'); e.style.display='flex'; e.innerHTML='<div style="max-width:440px">'+msg+'</div>'; }
 
 function initGL(){
@@ -297,7 +315,8 @@ function initGL(){
   geo.setAttribute('aColG', new THREE.InstancedBufferAttribute(colG,3));
   geo.instanceCount = N;
   const mat = new THREE.ShaderMaterial({
-    uniforms:{uMix:{value:0}, uSun:{value:new THREE.Vector3(-0.45,1.0,0.35).normalize()}, uFog:{value:new THREE.Color(CSSV('--sunk')||'#1a1917')}},
+    uniforms:{uMix:{value:0}, uSun:{value:new THREE.Vector3(-0.45,1.0,0.35).normalize()}, uFog:{value:new THREE.Color(CSSV('--sunk')||'#1a1917')},
+      uNight:{value:0}, uMoon:{value:new THREE.Color(1,1,1)}, uMoonDir:{value:new THREE.Vector3(0.35,1.0,-0.25).normalize()}},
     vertexShader:`
       uniform float uMix; attribute vec2 aOff; attribute vec2 aH; attribute float aDelay; attribute vec4 aEdge;
       attribute vec3 aColM; attribute vec3 aColG;
@@ -313,12 +332,14 @@ function initGL(){
         gl_Position = projectionMatrix*m;
       }`,
     fragmentShader:`
-      uniform vec3 uSun; uniform vec3 uFog;
+      uniform vec3 uSun; uniform vec3 uFog; uniform float uNight; uniform vec3 uMoon; uniform vec3 uMoonDir;
       varying vec3 vCol; varying vec3 vN; varying vec3 vL; varying float vY; varying float vK; varying vec4 vE; varying float vD;
       void main(){
         vec3 n = normalize(vN);
         float l = 0.50 + 0.22*(0.5+0.5*n.y) + 0.36*max(dot(n,uSun),0.0);
-        vec3 c = vCol*l;
+        // noche: menos luz direccional y un toque de luna fría; nunca por debajo de ~55 % del brillo de día
+        float ln = 0.58 + 0.12*(0.5+0.5*n.y) + 0.18*max(dot(n,uMoonDir),0.0);
+        vec3 c = vCol*mix(vec3(l), ln*uMoon, uNight);
         if(n.y > 0.5){
           float e = max(abs(vL.x), abs(vL.z));
           c = mix(c, c*0.70, smoothstep(0.38,0.47,e)*vK);                       // bisel de cada cubito
@@ -345,6 +366,7 @@ function initGL(){
   const baseG = new THREE.BoxGeometry(NC+1.2, 1.4, NR+1.2);
   const baseM = [0,1,2,3,4,5].map(i=> new THREE.MeshBasicMaterial({color: i===2 ? 0x4e341d : (i%2? 0x3a2715 : 0x5a3c22)}));
   const base = new THREE.Mesh(baseG, baseM); base.position.y = -0.7; scene.add(base);
+  baseM.forEach(m=>{ m.userData.dia = m.color.clone(); }); baseMats = baseM;
   const rim = new THREE.LineSegments(new THREE.EdgesGeometry(baseG), new THREE.LineBasicMaterial({color:0x1a1009}));
   rim.position.copy(base.position); scene.add(rim);
 
@@ -619,9 +641,62 @@ function chart(id, key, pal){
 }
 function timeLabel(){ $('hlabel').innerHTML = esc(P.meta.lima[S.h])+' <small>hora de Lima</small>'; $('hour').value=S.h; }
 
+// ---------------------------------------------------------------- filtro de noche (solo apariencia; app/noche.py)
+// Sigue al sol (amanecer/atardecer de julio en Áncash), NO la regla «noche» del análisis de riesgo (18:00–08:59).
+// Oscurece y enfría la escena 3D (luz del relieve, niebla, base, cielo bajo el lienzo); nunca etiquetas, controles,
+// leyenda ni ficha, ni los colores de nivel de las balizas. No toca ningún dato ni cálculo.
+const NOCHE = __NOCHE__;                 // constantes de app/noche.py (misma fuente que la prueba de paridad)
+const STEP_MS = 650;                     // paso del ▶ (una hora del pronóstico)
+function smooth01(a,b,x){ const t=Math.min(1,Math.max(0,(x-a)/(b-a))); return t*t*(3-2*t); }
+function nightFactor(hl){ const t=((hl%24)+24)%24, m=NOCHE.crepusculo/2;
+  return 1 - smooth01(NOCHE.amanecer-m, NOCHE.amanecer+m, t)*(1-smooth01(NOCHE.atardecer-m, NOCHE.atardecer+m, t)); }
+function limaHourOf(h, frac){            // hora de Lima decimal desde la hora UTC del pronóstico ('YYYYMMDDHH')
+  const u = P.meta.utc && P.meta.utc[h];
+  const hu = u!=null ? +String(u).slice(8,10) : ((P.meta.limaHour||[])[h]||0) - NOCHE.utcOffset;
+  return (((hu + (frac||0) + NOCHE.utcOffset)%24)+24)%24; }
+const RM = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : {matches:false};
+const NIGHT = {auto:true, cur:-1, shown:-1};
+try{ if(localStorage.getItem('cm-noche')==='off') NIGHT.auto=false; }catch(e){}
+function nightGoal(now){
+  if(!NIGHT.auto) return 0;
+  const frac = (S.playing && !RM.matches) ? Math.min(1,(now-S.hAt)/STEP_MS) : 0;   // con ▶: sigue la hora de forma continua
+  return nightFactor(limaHourOf(S.h, frac)); }
+(function stars(){                        // campo de estrellas muy sutil, generado una vez (sin imágenes)
+  let s=[], seed=7; const r=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  for(let i=0;i<70;i++){ const x=(r()*100).toFixed(1), y=(r()*62).toFixed(1), z=(0.6+r()*0.9).toFixed(1);
+    s.push('radial-gradient(circle at '+x+'% '+y+'%, var(--noche-estrella) 0 '+z+'px, transparent '+(+z+0.8)+'px)'); }
+  $('stars').style.backgroundImage = s.join(','); })();
+const NC_ = {fog:null, sky:null, moon:null};
+function applyNight(n){
+  $('sky').style.opacity = n.toFixed(3);
+  $('dusk').style.opacity = (NIGHT.auto ? 0.55*4*n*(1-n) : 0).toFixed(3);     // malva suave solo en el crepúsculo
+  $('stars').style.opacity = (0.7*smooth01(0.6,1,n)).toFixed(3);
+  $('bNight').classList.toggle('on', n>0.35);
+  if(!mesh) return;
+  if(!NC_.fog){ NC_.fog=new THREE.Color(CSSV('--sunk')||'#1a1917'); NC_.sky=new THREE.Color(CSSV('--noche-cielo')||'#0e1528');
+    const l=new THREE.Color(CSSV('--noche-luna')||'#c8d6f5'), mx=Math.max(l.r,l.g,l.b);
+    // luz de luna: un toque frío (35 %), no más, para que la rampa no cambie de tono (el amarillo no debe parecer verde)
+    NC_.moon=new THREE.Color(1,1,1).lerp(new THREE.Color(l.r/mx,l.g/mx,l.b/mx), 0.35); }
+  const u=mesh.material.uniforms; u.uNight.value=n; u.uMoon.value.copy(NC_.moon); u.uFog.value.copy(NC_.fog).lerp(NC_.sky, n);
+  baseMats.forEach(m=> m.color.copy(m.userData.dia).multiplyScalar(1-0.45*n));
+}
+function nightTick(now, dt){
+  const g = nightGoal(now);
+  if(NIGHT.cur<0 || RM.matches) NIGHT.cur = g;                              // al arrancar o con movimiento reducido: directo
+  else NIGHT.cur += (g-NIGHT.cur)*(1-Math.exp(-dt/110));                    // ≈ 500 ms al saltar de hora
+  if(Math.abs(g-NIGHT.cur)<0.002) NIGHT.cur = g;
+  if(Math.abs(NIGHT.cur-NIGHT.shown)>0.001){ applyNight(NIGHT.cur); NIGHT.shown=NIGHT.cur; }
+}
+function nightButton(){ const b=$('bNight'), t=NIGHT.auto?'automático':'apagado';
+  b.setAttribute('aria-checked', NIGHT.auto); b.setAttribute('aria-label', 'Noche: '+t);
+  b.querySelector('.nl').textContent = t; b.querySelector('.ns').textContent = NIGHT.auto?'auto':'no'; }      // móvil: texto corto (aria-label completo)
+$('bNight').addEventListener('click', ()=>{ NIGHT.auto=!NIGHT.auto; nightButton();
+  try{ localStorage.setItem('cm-noche', NIGHT.auto?'auto':'off'); }catch(e){} });
+nightButton();
+
 // ---------------------------------------------------------------- acciones
 function autoSel(){ const s=step(); if(!S.userSel && s && s.o.length) S.sel=s.o[0]; }
-function setHour(h){ S.h=Math.max(0,Math.min(H-1,h)); autoSel(); timeLabel(); recolor(); placeArrows(); labelsUpdate(); ficha(); stats(); }
+function setHour(h){ S.h=Math.max(0,Math.min(H-1,h)); S.hAt=performance.now(); autoSel(); timeLabel(); recolor(); placeArrows(); labelsUpdate(); ficha(); stats(); }
 function setLayer(k){ S.layer=k; document.querySelectorAll('[data-layer]').forEach(b=>b.setAttribute('aria-pressed', b.dataset.layer===k)); legend(); recolor(); placeArrows(); labelsUpdate(); stats(); }
 function setMix(v, animate){ S.mixGoal=v; if(!animate) S.mix=v; $('bGlobal').setAttribute('aria-pressed', v<0.5); $('bLocal').setAttribute('aria-pressed', v>=0.5); stats(); }
 function openFicha(on){ S.open=!!on; autoSel(); $('drawer').classList.toggle('open', S.open); $('bFicha').setAttribute('aria-pressed', S.open); if(S.open) ficha(); }
@@ -634,7 +709,7 @@ $('bFicha').addEventListener('click', ()=>openFicha(!S.open)); $('fclose').addEv
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && S.open) openFicha(false); });
 let timer=null;
 $('play').addEventListener('click', ()=>{ S.playing=!S.playing; $('play').textContent=S.playing?'❚❚':'▶'; $('play').setAttribute('aria-label', S.playing?'Pausar':'Reproducir las 48 h');
-  if(S.playing) timer=setInterval(()=>setHour((S.h+1)%H), 650); else clearInterval(timer); });
+  if(S.playing){ S.hAt=performance.now(); timer=setInterval(()=>setHour((S.h+1)%H), STEP_MS); } else clearInterval(timer); });
 
 // ---------------------------------------------------------------- arranque
 const ok = initGL();
@@ -650,9 +725,10 @@ if(ok){
     if(!S.dragged) Object.assign(goal, VIEWS[S.view==='top'?'top':'reset'], {th:goal.th}); };
   new ResizeObserver(resize).observe($('stage')); resize();
   Object.assign(cam, VIEWS.reset); Object.assign(goal, VIEWS.reset);
-  let lastMix=-1, frames=0, t0=performance.now();
+  let lastMix=-1, frames=0, t0=performance.now(), tPrev=t0;
   (function loop(){
     requestAnimationFrame(loop);
+    { const tn=performance.now(); nightTick(tn, Math.min(100, tn-tPrev)); tPrev=tn; }
     if(S.mix !== S.mixGoal){ const d=S.mixGoal-S.mix; S.mix = Math.abs(d)<0.004 ? S.mixGoal : S.mix + Math.sign(d)*Math.min(Math.abs(d), 0.012); }
     if(S.mix !== lastMix){ mesh.material.uniforms.uMix.value=S.mix; placeArrows(); if((lastMix<0.5)!==(S.mix<0.5)) hideTip(); lastMix=S.mix; }
     doHover(); applyCam(); placeMarkers(); placeLabels(); renderer.render(scene,camera);
@@ -661,7 +737,7 @@ if(ok){
   setTimeout(()=>{ if(!window.__noAutoOpen) setMix(1,true); }, 900);
 }
 // gancho para pruebas automáticas
-window.CM = {S, setHour, setLayer, setMix, select, setView, pick, step, openFicha, PR,
+window.CM = {S, NIGHT, nightFactor, limaHourOf, setHour, setLayer, setMix, select, setView, pick, step, openFicha, PR,
   colorOf:(i)=>colM?[colM[3*i],colM[3*i+1],colM[3*i+2]]:null, gColorOf:(i)=>colG?[colG[3*i],colG[3*i+1],colG[3*i+2]]:null, comms:COMMS, ok};
 })();
 </script>

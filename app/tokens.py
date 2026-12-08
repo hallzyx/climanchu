@@ -49,6 +49,11 @@ ESTADO = {
 MAPA = {"tierra": "#7a5230", "piedra": "#a39d93", "piedra_l": "#8a857c", "hielo": "#8fd3ff", "pasto": "#5fa83a",
         "nieve": "#eef4fa", "azul": "#5b9bd5", "lila": "#b98be0", "azul_g": "#7fa9cf"}
 
+# Filtro de noche del mapa 3D (app/noche.py): solo la escena (cielo, luz, niebla, estrellas). Azules fríos y un
+# malva para el crepúsculo; nunca naranja ni ámbar. Las etiquetas, la leyenda y los controles no cambian.
+NOCHE = {"cielo": "#0e1528", "cielo_alto": "#1c2742", "crepusculo": "#4a3d5e", "luna": "#c8d6f5",
+         "estrella": "#e4ebff", "chip": "#1f2a44"}
+
 # Barra de completitud de datos (h4-bar en Recursos)
 BARRA = {"off": "#4a4844", "ok": "#5fa83a", "mid": "#f2b01c", "low": "#c62f3e"}
 
@@ -117,6 +122,7 @@ def css_vars() -> str:
     out += [f"--pend-raya:{NIVEL_RAYA};"]
     out += [f"--{k.replace('_', '-')}:{v};" for k, v in ESTADO.items()]
     out += [f"--barra-{k}:{v};" for k, v in BARRA.items()]
+    out += [f"--noche-{k.replace('_', '-')}:{v};" for k, v in NOCHE.items()]
     out += [f"--f-{k}:{v};" for k, v in FUENTE.items()]
     for nombre, g in GRUPOS.items():
         pref = {"peso": "w-", "interlinea": "lh-"}.get(nombre, "")

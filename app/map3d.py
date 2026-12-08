@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from .noche import config_js as noche_js
 from .tokens import FONTS_URL, css_vars
 
 TEMPLATE = Path(__file__).resolve().parent / "templates" / "map3d.html"
@@ -52,4 +53,5 @@ def para_mapa(payload: dict, h: int = 0, largo: int | None = None, sim: bool = F
 def render_html(payload: dict, h: int = 0, largo: int | None = None, sim: bool = False) -> str:
     html = TEMPLATE.read_text(encoding="utf-8")
     return (html.replace("__SRI__", THREE_SRI).replace("__FONTS__", FONTS_URL).replace("__CSS_VARS__", css_vars())
+            .replace("__NOCHE__", payload_json(noche_js()))
             .replace("__PAYLOAD__", payload_json(para_mapa(payload, h, largo, sim))))
