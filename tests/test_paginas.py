@@ -245,8 +245,19 @@ def test_inicio_tiene_mapa_intacto_y_tres_primeras(app):
     assert "Chavín de Huántar" in h                                     # 1.ª en la demostración (24 h desde la 1.ª hora)
     iframes = [f for f in app.get("iframe") if "cm-cierra-menu" not in f.proto.srcdoc]
     assert len(iframes) == 1                                            # el mapa (el otro es el cierre del menú móvil)
-    # el mismo HTML de siempre, con los datos del pronóstico en caché (no se recalcula al cambiar de página)
-    assert iframes[0].proto.srcdoc == render_html(cx.pronostico("demo", "-")[0])
+    # el HTML del mapa con los datos del pronóstico en caché (no se recalcula al cambiar de página) y la MISMA
+    # ventana que la lista (hora 0, 24 h, sin simulación por defecto)
+    assert iframes[0].proto.srcdoc == render_html(cx.pronostico("demo", "-")[0], 0, 24, False)
+
+
+def test_el_mapa_arranca_en_la_misma_ventana_que_la_lista(app):
+    from app import contexto as cx
+    ir(app, "")
+    app.session_state[cx.K_HORA] = 5
+    app.session_state[cx.K_LARGO] = 48
+    app.run()
+    doc = [f for f in app.get("iframe") if "cm-cierra-menu" not in f.proto.srcdoc][0].proto.srcdoc
+    assert '"ini":{"h":5}' in doc and '"win":48' in doc and "hito" not in doc
 
 
 def test_lo_editado_en_recursos_persiste_entre_paginas_y_avisa_en_el_informe(app):

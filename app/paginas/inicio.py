@@ -47,9 +47,10 @@ def render(d: cx.Datos) -> None:
         md(styles.vacio_html("Sin prioridad calculada: no hay datos de prioridad para esta ventana."))
     enlace("ruta", "Ver la ruta de ayuda completa", icono=styles.ic("ruta"), primario=True)
 
-    # Mapa 3D: el componente se incrusta exactamente como antes (mismo HTML y misma altura), dentro de un marco
-    # propio: una «ventana» con sus colores, deliberadamente distinta del gris de la libreta.
+    # Mapa 3D: el lienzo es el protagonista. La lista, el aviso y «qué cambia» ya están arriba y en Ruta/Informe;
+    # el mapa arranca en la MISMA ventana que la lista (hora, largo y simulación) y tiene su propio control de hora.
     with st.container(key="cm_mapa"):
         md('<div class="cm-ventana"><h2>Mapa 3D · cada cubito es una celda de 3 km</h2>'
-           '<p class="cm-maphint">Arrastra para girar · rueda para acercar · tiene su propio control de hora</p></div>')
-        components.html(render_html(d.payload), height=860, scrolling=False)
+           '<p class="cm-maphint">Arrastra para girar · toca una comunidad para ver su ficha · '
+           'arranca en la misma hora que la lista</p></div>')
+        components.html(render_html(d.payload, h, largo, sim), height=860, scrolling=False)
