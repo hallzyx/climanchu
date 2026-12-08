@@ -376,6 +376,36 @@ def test_recursos_avisos_obligatorios_compactos_pero_presentes(app):
     assert "cm-callout warn" not in h                                    # ya no es una caja de aviso grande
 
 
+def test_inicio_pregunta_luego_mapa_luego_franja_de_tres_y_boton(app):
+    """Orden de Inicio (prueba de usabilidad): la pregunta con una línea de apoyo → el mapa 3D → la franja fina con
+    las 3 primeras → el botón a la ruta. El mapa debe llegar antes que la lista."""
+    from app import tokens as tk
+    ir(app, "")
+    orden = []
+    for el in app.main:                                                 # recorrido en el orden de la página
+        tipo = getattr(el, "type", "")
+        if tipo == "markdown":
+            v = el.value
+            if 'class="cm-h1"' in v:
+                assert "¿Dónde revisar primero?" in v and 'class="cm-meta"' in v and "Próximas" in v
+                orden.append("titulo")
+            if 'class="cm-top3 fina"' in v:
+                assert v.count('class="cm-fila ') == 3
+                orden.append("franja")
+        elif tipo == "iframe" and "cm-cierra-menu" not in el.proto.srcdoc:
+            orden.append("mapa")
+        elif tipo == "button" and el.label == "Ver la ruta de ayuda completa":
+            orden.append("boton")
+    assert orden == ["titulo", "mapa", "franja", "boton"], orden
+    # el alto del mapa sale de los tokens (cabe con el título en 1366×768), ya no del cálculo antiguo
+    assert "100vh - 128px" not in styles.CSS and "height:var(--mapa-alto) !important" in styles.CSS
+    assert "100vh" in tk.LIENZO["mapa-alto"] and f"--mapa-alto:{tk.LIENZO['mapa-alto']};" in styles.CSS
+    # en la franja, «cerca del umbral» y «empate técnico» son marcas discretas con su explicación en el tooltip
+    h = _html(app)
+    franja = h[h.index('class="cm-top3 fina"'):]
+    assert 'class="cm-mk"' in franja and styles.tag_html("umbral", "umbral", warn=True) in franja
+
+
 def test_inicio_enmarca_el_mapa_como_ventana(app):
     ir(app, "")
     h = _html(app)

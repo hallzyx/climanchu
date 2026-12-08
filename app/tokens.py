@@ -91,10 +91,14 @@ ICONO = {"i-s": "1.125rem", "i-m": "1.375rem", "i-l": "1.75rem", "i-gap": ".5rem
 Z = {"z-base": "0", "z-nodo": "1", "z-banda": "2", "z-pop": "1000"}
 TACTIL = {"min-tactil": "44px", "lectura": "68ch", "contenido": "1200px"}
 MOTIVO = {"m-banda": "12px", "m-sep": "10px", "m-franja": "8px"}
+# Alto del mapa 3D en Inicio: cabe con la cabecera y el título en la primera pantalla (≈ 470 px a 1366×768, la franja
+# de las 3 primeras asoma justo debajo) y crece en pantallas altas sin pasar de 760 px. El iframe nunca tiene scroll
+# interno: el mapa se adapta al alto que recibe. En móvil, un poco más bajo para que la franja quede cerca.
+LIENZO = {"mapa-alto": "clamp(440px, 100vh - 326px, 760px)", "mapa-alto-movil": "clamp(560px, 100vh - 220px, 680px)"}
 
 GRUPOS = {"tamano": TAMANO, "peso": PESO, "interlinea": INTERLINEA, "espacio": ESPACIO, "radio": RADIO,
           "borde": BORDE, "sombra": SOMBRA, "duracion": DURACION, "icono": ICONO, "z": Z, "tactil": TACTIL,
-          "motivo": MOTIVO}
+          "motivo": MOTIVO, "lienzo": LIENZO}
 
 # ----------------------------------------------------------------------------- iconos
 # Un solo set: Material Symbols Rounded, el mismo que Streamlit ya trae empaquetado (sin CDN, funciona sin red).

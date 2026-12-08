@@ -243,7 +243,28 @@ ul.cm-p li::marker{color:var(--naranja-t)}
 .cm-ventana{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:var(--e0) var(--e4);padding:0 var(--e0)}
 .cm-ventana h2{font-family:var(--f-head);font-size:var(--t-name);font-weight:var(--w-medio);color:var(--text);margin:0;padding:0 !important}
 .cm-ventana p{margin:0;font-size:var(--t-s);color:var(--faint)}
-iframe[title="st.iframe"],[data-testid="stIFrame"],.stIFrame iframe,[data-testid="stCustomComponentV1"]{height:max(600px, calc(100vh - 128px)) !important;border:0;border-radius:var(--r1)}
+iframe[title="st.iframe"],[data-testid="stIFrame"],.stIFrame iframe,[data-testid="stCustomComponentV1"]{height:var(--mapa-alto) !important;border:0;border-radius:var(--r1)}
+@media (max-width:640px){iframe[title="st.iframe"],[data-testid="stIFrame"],.stIFrame iframe,[data-testid="stCustomComponentV1"]{height:var(--mapa-alto-movil) !important}}
+/* ---------- Inicio: pregunta → mapa → franja fina con las 3 primeras → botón. Todo cabe en la primera pantalla ---------- */
+.stApp:has(.cm-inicio) .st-key-cm_fuente{padding-bottom:calc(var(--e1) + var(--m-banda))}
+.cm-ini-cab{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:var(--e0) var(--e4)}
+.stApp .cm-inicio .cm-h1{font-size:var(--t-num-xl);margin:0}
+.cm-inicio .cm-ventana{flex-direction:column;align-items:flex-end;gap:0;padding:0;text-align:right}
+.cm-inicio .cm-ventana h2{font-family:var(--f-body) !important;font-size:var(--t-s);font-weight:var(--w-fuerte);color:var(--muted)}
+.cm-inicio .cm-meta{margin:var(--e0) 0 0 0}
+.cm-inicio .cm-sim{margin-top:var(--e1)}
+@media (max-width:640px){.cm-inicio .cm-ventana{align-items:flex-start;text-align:left}.cm-inicio .cm-maphint{display:none}
+  .stApp .cm-inicio .cm-h1{font-size:var(--t-num)}}
+.stApp:has(.cm-inicio) .st-key-cm_mapa{margin-top:0;padding-top:calc(var(--e0) + var(--m-franja))}
+.cm-top3.fina{margin:0 0 var(--e1) 0}
+.cm-top3.fina .cm-fila{gap:var(--e0);padding:var(--e2) var(--e4)}
+.cm-top3.fina>div:first-child .cm-fila{padding-left:0}
+.cm-top3.fina .cm-cab{display:flex;align-items:baseline;gap:var(--e2);min-width:0}
+.cm-top3.fina .cm-rank b{font-size:var(--t-num)}
+.cm-top3.fina .cm-name{font-size:var(--t-h3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.cm-top3.fina .cm-mk{display:flex;gap:var(--e2);margin-left:auto;flex:0 0 auto}
+.cm-top3.fina .cm-why{font-size:var(--t-m);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%%}
+@media (max-width:900px){.cm-top3.fina .cm-fila{padding:var(--e2) 0}.cm-top3.fina .cm-why{white-space:normal}}
 .stElementContainer:has(> iframe.stIFrame){height:auto !important;flex:0 0 auto !important}
 .stElementContainer:has(iframe[srcdoc*="cm-cierra-menu"]){display:none !important}
 /* ---------- ruta: rombos (estaciones) unidos por una línea que solo indica ORDEN ---------- */
