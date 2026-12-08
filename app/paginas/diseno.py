@@ -159,9 +159,13 @@ def render(d: cx.Datos) -> None:  # noqa: ARG001 - misma firma que las demás p�
        f'{styles.vacio_html("Estado vacío: sin datos de prioridad para esta ventana.")}</div>')
 
     md('<h3 class="cm-h3">Slide</h3><p class="cm-p">Lienzo 16:9 de <code>/ppt</code> (contenido en '
-       '<code>app/presentacion.py</code>): guarda arriba, un mensaje, cifra opcional y fuente en el pie. La letra '
-       'escala con el ancho (tokens <code>sl-*</code>) y nunca baja de la escala base: en un teléfono la slide crece '
-       'en alto.</p>')
+       '<code>app/presentacion.py</code>): guarda arriba, un mensaje corto, una ilustración y fuente en el pie. La '
+       'letra escala con el ancho (tokens <code>sl-*</code>) y nunca baja de la escala base: en un teléfono la slide '
+       'crece en alto.</p>')
+    md('<h3 class="cm-h3">Ilustración de slide</h3><p class="cm-p">De uno a tres dibujos de cuadritos con su leyenda '
+       '(<code>app/ilustraciones.py</code>, funciones puras que devuelven SVG). Colores solo con '
+       '<code>var(--…)</code>; un nivel siempre con color + símbolo + texto; el naranja de marca no es un nivel. '
+       'Debe entenderse sin leer; en un teléfono los dibujos se apilan.</p>')
 
     md('<h3 class="cm-h3">Tabla</h3><div class="cm-tw"><table class="cm-t"><thead><tr><th>Bien</th><th>Requerido</th>'
        '<th>Neto</th><th>Faltante</th></tr></thead><tbody>'

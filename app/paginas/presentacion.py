@@ -12,6 +12,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from .. import contexto as cx
+from .. import ilustraciones as il
 from .. import presentacion as pr
 from .. import styles
 from . import esc, md, titulo
@@ -43,21 +44,32 @@ def _cambiar_grabacion() -> None:
         st.query_params.pop("grabar", None)
 
 
+def _panel(p: pr.Panel) -> str:
+    if p.cifra:
+        dib = f'<div class="cm-sl-dib cifra" aria-hidden="true"><b>{esc(p.cifra)}</b></div>'
+    else:
+        dib = f'<div class="cm-sl-dib">{il.dibujo(p.dibujo)}</div>'
+    det = f'<span>{esc(p.detalle)}</span>' if p.detalle else ""
+    return f'<figure class="cm-sl-panel">{dib}<figcaption><b>{esc(p.texto)}</b>{det}</figcaption></figure>'
+
+
+def _conector(txt: str) -> str:
+    rotulo = f"<span>{esc(txt)}</span>" if txt else ""
+    return (f'<div class="cm-sl-con" aria-hidden="true">{rotulo}'
+            '<svg viewBox="0 0 60 24"><path d="M2 12H44" style="stroke:var(--naranja);stroke-width:4"/>'
+            '<path d="M42 2L58 12L42 22Z" style="fill:var(--naranja)"/></svg></div>')
+
+
 def slide_html(i: int, grabar: bool = False) -> str:
     s, n = pr.SLIDES[i - 1], len(pr.SLIDES)
-    txt = f'<span class="cm-sl-et">{esc(s.etiqueta)}</span><h2 class="cm-sl-tit">{esc(s.titulo)}</h2>'
-    if s.cuerpo:
-        txt += f'<p class="cm-sl-cuerpo">{esc(s.cuerpo)}</p>'
-    if s.puntos:
-        clase = "cm-sl-puntos num" if s.clave == "demo" else "cm-sl-puntos"
-        txt += f'<ul class="{clase}">' + "".join(f"<li>{esc(p)}</li>" for p in s.puntos) + "</ul>"
-    if s.cierre:
-        txt += f'<p class="cm-sl-cierre">{esc(s.cierre)}</p>'
-    cifra = (f'<div class="cm-sl-cifra"><b>{esc(s.cifra)}</b><span>{esc(s.cifra_txt)}</span></div>'
-             if s.cifra else "")
+    cab = f'<span class="cm-sl-et">{esc(s.etiqueta)}</span><h2 class="cm-sl-tit">{esc(s.titulo)}</h2>'
+    figura = _conector(s.conector).join(_panel(p) for p in s.paneles) if s.conector else \
+        "".join(_panel(p) for p in s.paneles)
+    cierre = f'<p class="cm-sl-cierre">{esc(s.cierre)}</p>' if s.cierre else ""
     return (f'<div class="cm-slide-marco{" grabando" if grabar else ""}">'
             f'<section class="cm-slide" aria-roledescription="slide" aria-label="Slide {i} de {n}: {esc(s.etiqueta)}">'
-            f'<div class="cm-sl-main{"" if cifra else " solo"}"><div class="cm-sl-txt">{txt}</div>{cifra}</div>'
+            f'<div class="cm-sl-cab">{cab}</div>'
+            f'<div class="cm-sl-fig n{len(s.paneles)}{" con" if s.conector else ""}">{figura}</div>{cierre}'
             f'<div class="cm-sl-pie"><span>{esc(s.pie)}</span><b aria-hidden="true">{i} / {n}</b></div>'
             "</section></div>")
 

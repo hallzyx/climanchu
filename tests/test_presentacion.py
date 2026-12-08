@@ -10,37 +10,68 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from app import ilustraciones as il  # noqa: E402
 from app import presentacion as pr  # noqa: E402
 from app import styles  # noqa: E402
 
-# Cifras del modelo y del reto que salen del repositorio (REPORTE_PRODUCTO.md, mapa 3D, pruebas) y fechas del reto.
-CIFRAS_VERIFICADAS = {"27", "3", "22,5", "2,5", "48", "6", "0,48", "0,515", "30", "12", "0", "1", "2024", "2026"}
-NUMERO = re.compile(r"\d{1,3}(?:[  ]\d{3})+|\d+(?:,\d+)?")
+# Idea de negocio en lenguaje de calle: estas palabras y cifras técnicas no van ni en las slides ni en las notas
+# (están en el repositorio y la documentación).
+PROHIBIDAS = ("gfs", "convolucional", "parámetro", "validación", "tablero", "mcp", "cpu", "0,48", "0,515",
+              "12 modelos", "doce modelos", "6 s", "seis segundos", "reducción de escala", "downscaling", "puntaje",
+              "27 km", "veintisiete", "3 km", "red neuronal", "cero coma")
+# Única lista de cifras permitidas en lo visible: el D. S. (1 088 y su pie), hasta 22 °C, la fecha de los datos de
+# demostración (julio de 2024) y los ordinales 1·2·3 de los pasos.
+CIFRAS_VERIFICADAS = {"1 088", "009", "2025", "2027", "22", "2024", "1", "2", "3"}
+NUMERO = re.compile(r"\d{1,3}(?:[ \u00a0]\d{3})+|\d+(?:,\d+)?")
+NIVELES = {"rojo": ("!!", "revisar primero"), "ambar": ("!", "vigilar"), "verde": ("o", "sin alerta")}
+
+
+def _svg_texto(svg: str) -> str:
+    return " ".join(re.findall(r"<text[^>]*>([^<]*)</text>", svg))
+
+
+def _svgs(s: pr.Slide) -> list[str]:
+    return [il.dibujo(p.dibujo) for p in s.paneles if p.dibujo]
 
 
 def _visible(s: pr.Slide) -> str:
-    return " ".join([s.etiqueta, s.titulo, s.cuerpo, s.cifra, s.cifra_txt, *s.puntos, s.cierre, s.pie])
+    partes = [s.etiqueta, s.titulo, s.conector, s.cierre, s.pie]
+    for p in s.paneles:
+        partes += [p.cifra, p.texto, p.detalle]
+    return " ".join(partes + [_svg_texto(x) for x in _svgs(s)])
 
 
-def test_tres_o_cuatro_slides_con_notas_y_un_titulo():
+def test_tres_o_cuatro_slides_con_notas_titulo_corto_e_ilustracion():
     assert 3 <= len(pr.SLIDES) <= 4
     for s in pr.SLIDES:
         assert s.titulo.strip() and s.notas.strip(), s.clave
-        assert len(s.puntos) <= 3
+        assert len(s.titulo.split()) <= 10, s.titulo                   # un mensaje, en lenguaje llano
+        assert 1 <= len(s.paneles) <= 3 and _svgs(s), s.clave          # cada slide tiene su ilustración
 
 
-def test_notas_suman_un_minuto_largo_hablado():
-    assert 130 <= pr.total_palabras() <= 230
-    assert 55 <= pr.total_segundos() <= 90
+def test_notas_son_una_historia_de_un_minuto_y_medio_como_maximo():
+    assert 140 <= pr.total_palabras() <= 210
+    assert pr.total_segundos() <= 90
     assert all(s.segundos > 0 for s in pr.SLIDES)
+    for s in pr.SLIDES[:-1]:                                            # cada slide cierra con un gancho
+        assert s.notas.rstrip().endswith("?"), s.clave
+    assert not re.search(r"\d", " ".join(s.notas for s in pr.SLIDES))   # números en palabras
 
 
-def test_ninguna_cifra_sin_fuente():
+def test_sin_tecnicismos_en_slides_ni_en_notas():
+    for s in pr.SLIDES:
+        todo = (_visible(s) + " " + s.notas).lower().replace("\u00a0", " ")
+        for palabra in PROHIBIDAS:
+            assert palabra not in todo, (s.clave, palabra)
+
+
+def test_solo_cifras_verificadas_y_el_dato_del_estado_con_fuente():
     for s in pr.SLIDES:
         for n in NUMERO.findall(_visible(s)):
-            if n.replace(" ", " ") in CIFRAS_VERIFICADAS:
-                continue
-            assert s.url.startswith("https://") and s.pie.startswith("Fuente:"), (s.clave, n)
+            assert n.replace("\u00a0", " ") in CIFRAS_VERIFICADAS, (s.clave, n)
+    s = pr.SLIDES[0]
+    assert any(p.cifra.replace("\u00a0", " ") == "1 088" for p in s.paneles)
+    assert s.url.startswith("https://") and s.pie.startswith("Fuente:") and "009-2025-PCM" in s.pie
 
 
 def test_cifra_de_contexto_lleva_fuente_y_url_tambien_en_las_notas():
@@ -62,8 +93,43 @@ def test_honestidad_sin_triunfalismo_y_con_limites():
     todo = " ".join(_visible(s) + " " + s.notas for s in pr.SLIDES).lower()
     for palabra in ("revolucion", "revolución", "garantiza", "perfecto pronóstico", "el mejor", "único en"):
         assert palabra not in todo
-    ultima = _visible(pr.SLIDES[-1])
-    assert "no oficiales" in ultima and "SENAMHI" in ultima and "EDAN" in ultima
+    ultima = pr.SLIDES[-1]
+    for t in (_visible(ultima), ultima.notas):
+        assert "SENAMHI" in t and "EDAN" in t and "no reemplaza" in t
+    assert "no oficiales" in _visible(ultima) and "demostración" in _visible(ultima)
+
+
+def test_la_historia_nombra_lo_que_obtiene_la_persona():
+    notas = " ".join(s.notas for s in pr.SLIDES).lower()
+    for idea in ("primero", "frazadas faltan", "informe", "asistente de inteligencia artificial"):
+        assert idea in notas, idea
+
+
+# ----------------------------------------------------------------------------- ilustraciones
+def test_ilustraciones_solo_con_tokens_y_svg_valido():
+    import xml.etree.ElementTree as ET
+    for clave in il.DIBUJOS:
+        svg = il.dibujo(clave)
+        ET.fromstring(svg)
+        assert not re.search(r"#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(", svg), clave     # sin colores sueltos
+        assert not re.search(r'(?:fill|stroke)="(?!none)[^"]+"', svg), clave        # el color va en var(--…)
+        assert 'role="img"' in svg and 'aria-label="' in svg
+        for var in re.findall(r"var\(--([a-z0-9-]+)\)", svg):
+            assert f"--{var}:" in styles.CSS, var                                     # existe como token
+
+
+def test_niveles_de_las_ilustraciones_con_color_simbolo_y_texto():
+    vistos = set()
+    for clave in il.DIBUJOS:
+        svg = il.dibujo(clave)
+        textos = re.findall(r"<text[^>]*>([^<]*)</text>", svg)
+        for nivel, (sym, txt) in NIVELES.items():
+            if f"var(--{nivel}-f)" in svg:
+                vistos.add(nivel)
+                assert sym in textos and txt in textos, (clave, nivel)
+                assert f"var(--{nivel})" in svg, (clave, nivel)                       # el texto, en su color
+    assert vistos == set(NIVELES)
+    assert "naranja" not in "".join(il.NIVELES[n][0] for n in il.NIVELES)              # el naranja no es un nivel
 
 
 def _partes_css():
@@ -82,7 +148,7 @@ def test_css_de_la_slide_usa_tokens():
         for prop, val in re.findall(r"(margin[a-z-]*|padding[a-z-]*|gap|font-size):([^;}]*)", cuerpo):
             sin_vars = re.sub(r"var\(--[a-z0-9-]+\)", "", val)
             assert not re.search(r"\d(?:px|rem|cqw|em)\b", sin_vars), (prop, val)      # espacios y tamaños: tokens
-    for k in ("sl-titulo", "sl-cuerpo", "sl-notas", "sl-proporcion"):
+    for k in ("sl-titulo", "sl-cuerpo", "sl-notas", "sl-proporcion", "sl-dibujo", "sl-leyenda"):
         assert f"--{k}:" in raiz
     notas = re.search(r"\.st-key-ppt_notas\{([^}]*)\}", resto).group(1)
     assert "margin-top:var(--aire-bloque)" in notas                     # las notas respiran
@@ -116,6 +182,7 @@ def test_pagina_ppt_carga_y_abre_la_slide_del_enlace(ppt):
     h = _html(ppt)
     assert pr.SLIDES[1].titulo.replace(" ", " ") in h.replace(" ", " ")
     assert f"2 / {len(pr.SLIDES)}" in h
+    assert 'class="cm-sl-fig' in h and "<svg" in h and 'aria-label="El mismo territorio' in h   # la ilustración
     assert "Notas del orador" in h and pr.SLIDES[1].notas in h
     assert len(ppt.get("download_button")) == 1
     assert styles.DISCLAIMER in h
@@ -159,20 +226,12 @@ def test_urls_de_contexto_van_en_el_archivo_con_aviso_de_verificar():
 
 
 def test_ninguna_slide_afirma_que_el_nino_cause_heladas():
-    causal = re.compile(r"el niño[^.]{0,40}\b(caus|provoc|origin|gener|produc)\w*[^.]{0,40}(helada|friaje)", re.I)
+    causal = re.compile(r"el niño[^.]{0,60}\b(caus|provoc|origin|gener|produc|trae)\w*[^.]{0,60}(helada|friaje|frío)", re.I)
     for s in pr.SLIDES:
         assert not causal.search(_visible(s) + " " + s.notas), s.clave
 
 
-def test_slide_4_aclara_que_no_predice_huaicos_ni_lluvias():
+def test_slide_final_aclara_que_no_predice_huaicos_ni_lluvias():
     s = pr.SLIDES[-1]
     for t in (_visible(s), s.notas):
         assert re.search(r"no predice (lluvias ni huaicos|huaicos ni lluvias)", t)
-    assert 40 <= s.palabras <= 50
-
-
-def test_slide_1_sin_numeros_nuevos():
-    s = pr.SLIDES[0]
-    nums = {n.replace("\u00a0", " ") for n in NUMERO.findall(_visible(s))}
-    assert nums - CIFRAS_VERIFICADAS <= {"1 088", "2025", "2027", "009"}       # solo la cifra del D. S. y su pie
-    assert s.palabras <= 60

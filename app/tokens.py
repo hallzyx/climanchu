@@ -111,9 +111,11 @@ LIENZO = {"mapa-alto": "clamp(520px, 100vh - 220px, 760px)", "mapa-alto-movil": 
 # la escala base de la app: en un teléfono la slide crece en alto (scroll) en vez de encoger la letra.
 SLIDE = {
     "sl-proporcion": "16 / 9",
-    "sl-titulo": "4cqw",       # ≈ 48 px en una slide de 1200 px
-    "sl-cifra": "7cqw",        # ≈ 84 px
+    "sl-titulo": "3.7cqw",     # ≈ 44 px en una slide de 1200 px (título de una línea)
+    "sl-cifra": "6.2cqw",      # ≈ 74 px
+    "sl-dibujo": "17.5cqw",    # alto máximo de cada ilustración (≈ 210 px); en un teléfono manda el ancho
     "sl-cuerpo": "2.45cqw",    # ≈ 29 px
+    "sl-leyenda": "2.1cqw",    # ≈ 25 px: lo que dice cada ilustración
     "sl-etiqueta": "1.9cqw",   # ≈ 23 px
     "sl-pie": "1.5cqw",        # ≈ 18 px (fuente, en pequeño)
     "sl-margen": "5cqw",       # relleno interior de la slide
@@ -153,6 +155,7 @@ def css_vars() -> str:
     out += [f"--{k.replace('_', '-')}:{v};" for k, v in ESTADO.items()]
     out += [f"--barra-{k}:{v};" for k, v in BARRA.items()]
     out += [f"--noche-{k.replace('_', '-')}:{v};" for k, v in NOCHE.items()]
+    out += [f"--mapa-{k.replace('_', '-')}:{v};" for k, v in MAPA.items()]     # cuadritos de las ilustraciones
     out += [f"--f-{k}:{v};" for k, v in FUENTE.items()]
     for nombre, g in GRUPOS.items():
         pref = {"peso": "w-", "interlinea": "lh-"}.get(nombre, "")
