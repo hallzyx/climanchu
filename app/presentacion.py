@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 PALABRAS_POR_MINUTO = 140
+AVISO_CONTEXTO = "verificar antes de citar: vistas en prensa, no en el PDF oficial"
 
 
 @dataclass(frozen=True)
@@ -27,6 +28,7 @@ class Slide:
     cierre: str = ""                   # línea final tras los puntos (p. ej., el aviso honesto), opcional
     pie: str = ""                      # fuente o aviso, en pequeño
     url: str = ""                      # URL de la fuente (va en las notas y en el archivo, no en la slide)
+    contexto: tuple[str, ...] = ()     # URLs de contexto por verificar (solo notas y archivo, nunca en la slide)
     notas: str = ""                    # lo que se dice, tal cual
     extra: dict = field(default_factory=dict)
 
@@ -43,15 +45,22 @@ SLIDES: tuple[Slide, ...] = (
     Slide(
         clave="problema",
         etiqueta="El problema",
-        titulo="Cuando llega la helada, alguien decide a qué comunidad llevar primero el abrigo.",
+        titulo="Cuando llega el frío, alguien decide a qué comunidad llevar primero el abrigo.",
+        cuerpo="Heladas, friaje y, hoy, lluvias y huaicos con alerta de El Niño costero: "
+               "en todos los casos hay familias expuestas al frío.",
         cifra="1\u00a0088",
         cifra_txt="distritos del Perú en riesgo alto y muy alto ante heladas y friaje, según el plan del Estado.",
         pie="Fuente: Plan Multisectorial ante Heladas y Friaje 2025-2027, D. S. N.º 009-2025-PCM (El Peruano, 2025).",
         url="https://busquedas.elperuano.pe/dispositivo/NL/2363371-1/",
+        contexto=("https://www.gob.pe/institucion/senamhi/colecciones/1308-comunicados-enfen",
+                  "https://elperuano.pe/noticia/310031-enfen-ratifica-que-nino-costero-mantendra-su-intensidad-"
+                  "extraordinaria-hasta-febrero-de-2027"),
         notas=("Cada año, las heladas y el friaje golpean los Andes. "
-               "El plan del Estado prioriza mil ochenta y ocho distritos en riesgo alto y muy alto. "
-               "En la Cordillera Blanca, alguien decide adónde llevar primero el abrigo. "
-               "Y decide con un pronóstico hecho para regiones enteras."),
+               "El Estado prioriza mil ochenta y ocho distritos en riesgo. "
+               "Y hoy se suma la alerta por El Niño costero: lluvias, huaicos y familias en viviendas dañadas, "
+               "expuestas al frío. "
+               "En la Cordillera Blanca, alguien decide adónde llevar primero el abrigo, "
+               "con un pronóstico hecho para regiones enteras."),
     ),
     Slide(
         clave="brecha",
@@ -88,14 +97,14 @@ SLIDES: tuple[Slide, ...] = (
         etiqueta="Lo que verás ahora",
         titulo="Tres preguntas, tres pantallas.",
         puntos=("¿Dónde reviso primero?", "¿En qué orden llevo el abrigo?", "¿Alcanza el abrigo?"),
-        cierre="Datos reales del reto (julio de 2024). Umbrales del equipo, no oficiales. "
-               "Apoya la decisión; no reemplaza a SENAMHI ni a la evaluación EDAN.",
+        cierre="Datos reales del reto (julio de 2024). Prevé frío y viento: no predice lluvias ni huaicos. "
+               "Umbrales del equipo, no oficiales. No reemplaza a SENAMHI ni a la evaluación EDAN.",
         pie="Datos: pronóstico GFS del reto de la Hackathon IA PUCP 2026.",
         notas=("Vamos a la plataforma, con tres preguntas. "
                "Dónde revisar primero. En qué orden llevar el abrigo. Y si alcanza. "
-               "Los datos son reales: julio de dos mil veinticuatro. "
-               "Los umbrales son nuestros, no oficiales. "
-               "Climanchu apoya la decisión; no reemplaza a SENAMHI ni al EDAN."),
+               "Los datos son reales, de julio de dos mil veinticuatro. "
+               "Climanchu prevé frío y viento; no predice lluvias ni huaicos. "
+               "Apoya la decisión, y no reemplaza a SENAMHI ni al EDAN."),
     ),
 )
 
@@ -119,4 +128,6 @@ def notas_texto() -> str:
             out += [f"Pie de la slide: {s.pie}", ""]
         if s.url:
             out += [f"Fuente: {s.url}", ""]
+        for u in s.contexto:
+            out += [f"Contexto de la alerta ({AVISO_CONTEXTO}): {u}", ""]
     return "\n".join(out)

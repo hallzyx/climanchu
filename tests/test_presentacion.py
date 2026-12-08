@@ -31,7 +31,7 @@ def test_tres_o_cuatro_slides_con_notas_y_un_titulo():
 
 def test_notas_suman_un_minuto_largo_hablado():
     assert 130 <= pr.total_palabras() <= 230
-    assert 55 <= pr.total_segundos() <= 100
+    assert 55 <= pr.total_segundos() <= 90
     assert all(s.segundos > 0 for s in pr.SLIDES)
 
 
@@ -138,3 +138,41 @@ def test_modo_grabacion_deja_solo_la_slide():
     assert not at.get("download_button")
     assert styles.DISCLAIMER not in h and "Datos de demostración" not in h   # sin cabecera ni pie: solo la slide
     assert at.toggle(key="ppt_grabar").value is True
+
+
+# ----------------------------------------------------------------------------- vínculo con El Niño costero (sin causalidad)
+def test_slide_1_suma_el_nino_costero_y_huaicos():
+    s = pr.SLIDES[0]
+    for t in (_visible(s), s.notas):
+        assert "El Niño costero" in t and "huaicos" in t
+    assert s.pie.startswith("Fuente:") and "009-2025-PCM" in s.pie            # el pie sigue siendo el D. S.
+    assert all(u not in _visible(s) for u in s.contexto)                       # las URLs de contexto, solo en notas
+
+
+def test_urls_de_contexto_van_en_el_archivo_con_aviso_de_verificar():
+    texto = pr.notas_texto()
+    urls = [u for s in pr.SLIDES for u in s.contexto]
+    assert len(urls) == 2
+    for u in urls:
+        assert f"({pr.AVISO_CONTEXTO}): {u}" in texto
+    assert "verificar antes de citar" in pr.AVISO_CONTEXTO
+
+
+def test_ninguna_slide_afirma_que_el_nino_cause_heladas():
+    causal = re.compile(r"el niño[^.]{0,40}\b(caus|provoc|origin|gener|produc)\w*[^.]{0,40}(helada|friaje)", re.I)
+    for s in pr.SLIDES:
+        assert not causal.search(_visible(s) + " " + s.notas), s.clave
+
+
+def test_slide_4_aclara_que_no_predice_huaicos_ni_lluvias():
+    s = pr.SLIDES[-1]
+    for t in (_visible(s), s.notas):
+        assert re.search(r"no predice (lluvias ni huaicos|huaicos ni lluvias)", t)
+    assert 40 <= s.palabras <= 50
+
+
+def test_slide_1_sin_numeros_nuevos():
+    s = pr.SLIDES[0]
+    nums = {n.replace("\u00a0", " ") for n in NUMERO.findall(_visible(s))}
+    assert nums - CIFRAS_VERIFICADAS <= {"1 088", "2025", "2027", "009"}       # solo la cifra del D. S. y su pie
+    assert s.palabras <= 60

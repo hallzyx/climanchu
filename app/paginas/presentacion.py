@@ -91,6 +91,8 @@ def render(d: cx.Datos) -> None:  # noqa: ARG001 - misma firma que las dem√°s p√
            f'{pr.PALABRAS_POR_MINUTO} por minuto). Se leen tal cual.</p>'
            f'<p class="cm-notas">{esc(s.notas)}</p>'
            + (f'<p class="cm-small">Fuente: <a href="{esc(s.url)}" target="_blank" rel="noopener">{esc(s.url)}</a></p>'
-              if s.url else ""))
+              if s.url else "")
+           + "".join(f'<p class="cm-small">Contexto de la alerta ({esc(pr.AVISO_CONTEXTO)}): '
+                     f'<a href="{esc(u)}" target="_blank" rel="noopener">{esc(u)}</a></p>' for u in s.contexto))
         st.download_button("Descargar todas las notas (.md)", pr.notas_texto(), file_name="climanchu-notas-orador.md",
                            mime="text/markdown", icon=styles.ic("descargar"), key="ppt_descargar")
