@@ -160,11 +160,13 @@ def _ratio(a, b):
     return (la + 0.05) / (lb + 0.05)
 
 
-@pytest.mark.parametrize("clase,fondo", [("rojo", "#3b1714"), ("ambar", "#352a0e"), ("verde", "#13301a"),
-                                         ("pend", "#262c3a")])
+FONDOS = ("bg", "s1", "s2", "sunk")   # todo texto debe poder ir sobre cualquiera de los grises
+
+
+@pytest.mark.parametrize("clase", ["rojo", "ambar", "verde", "pend"])
+@pytest.mark.parametrize("fondo", FONDOS)
 def test_texto_de_nivel_cumple_aa(clase, fondo):
-    assert _ratio(styles.NIVEL_COLOR[clase], fondo) >= 4.5
-    assert _ratio(styles.NIVEL_COLOR[clase], "#0b0f17") >= 4.5
+    assert _ratio(styles.NIVEL_COLOR[clase], styles.TOKENS[fondo]) >= 4.5
 
 
 def test_nivel_html_no_depende_del_color():
@@ -172,9 +174,25 @@ def test_nivel_html_no_depende_del_color():
     assert "?" in h and "PENDIENTE" in h and "pendiente de verificación" in h
 
 
-def test_textos_base_cumplen_aa():
-    for color in ("#eef2f7", "#b9c3d2"):
-        assert _ratio(color, "#0b0f17") >= 4.5 and _ratio(color, "#121a27") >= 4.5
+@pytest.mark.parametrize("fondo", FONDOS)
+def test_textos_base_cumplen_aa(fondo):
+    for color in ("text", "muted", "faint", "papel", "ocre"):
+        assert _ratio(styles.TOKENS[color], styles.TOKENS[fondo]) >= 4.5, (color, fondo)
+    assert _ratio(styles.TOKENS["tinta"], styles.TOKENS["papel"]) >= 4.5         # texto del botón principal
+    assert _ratio(styles.TOKENS["line2"], styles.TOKENS["bg"]) >= 3              # bordes de controles (WCAG 1.4.11)
+
+
+def test_gris_plomo_neutro_no_azulado_y_sin_borde_lateral_de_color():
+    """El gris base es neutro-cálido (R ≥ G ≥ B) y los avisos no usan la franja lateral de color."""
+    import re
+    for k in ("sunk", "bg", "s1", "s2", "line"):
+        h = styles.TOKENS[k].lstrip("#")
+        r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+        assert r >= g >= b and r - b <= 12, k
+    assert not re.search(r"border-left:\s*[3-9]px", styles.CSS)
+    import tomllib
+    tema = tomllib.loads((ROOT / ".streamlit" / "config.toml").read_text(encoding="utf-8"))["theme"]
+    assert tema["backgroundColor"] == styles.TOKENS["bg"] and tema["textColor"] == styles.TOKENS["text"]
 
 
 # ----------------------------------------------------------------------------- la app completa (AppTest)
@@ -220,7 +238,7 @@ def test_inicio_tiene_mapa_intacto_y_tres_primeras(app):
     from app.map3d import render_html
     ir(app, "")
     h = _html(app)
-    assert h.count('class="cm-card ') == 3
+    assert h.count('class="cm-fila ') == 3
     assert "Chavín de Huántar" in h                                     # 1.ª en la demostración (24 h desde la 1.ª hora)
     iframes = [f for f in app.get("iframe") if "cm-cierra-menu" not in f.proto.srcdoc]
     assert len(iframes) == 1                                            # el mapa (el otro es el cierre del menú móvil)
@@ -331,3 +349,21 @@ def test_arranque_con_python_m_no_rompe_por_import_circular():
 def test_el_menu_movil_se_cierra_al_navegar():
     assert "stSidebarCollapseButton" in styles.CIERRA_MENU_JS and "innerWidth < 768" in styles.CIERRA_MENU_JS
     assert 'iframe[srcdoc*="cm-cierra-menu"]' in styles.CSS              # el iframe auxiliar no ocupa espacio
+
+
+def test_recursos_avisos_obligatorios_compactos_pero_presentes(app):
+    """El aviso de una línea sigue diciendo lo esencial; el texto completo vive en «Más información»."""
+    ir(app, "recursos")
+    h = _html(app)
+    assert "Preliminar y editable." in h and "evaluador (EDAN)" in h and "(INDECI)" in h
+    assert "pendientes de confirmar" in h and "Climanchu no reparte bienes" in h
+    assert ui.ETIQUETA_DEMO in h                                         # datos ficticios, siempre visibles
+    assert ui.AVISO_H4 in h and ui.AVISO_PRIVACIDAD in h                 # el detalle completo, en el popover
+    assert "cm-callout warn" not in h                                    # ya no es una caja de aviso grande
+
+
+def test_inicio_enmarca_el_mapa_como_ventana(app):
+    ir(app, "")
+    h = _html(app)
+    assert 'class="cm-ventana"' in h and "Mapa 3D" in h
+    assert ".st-key-cm_mapa{" in styles.CSS

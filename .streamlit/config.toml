@@ -6,16 +6,16 @@ headless = true
 [browser]
 gatherUsageStats = false
 
-# Tema oscuro fijo ("sala de control"), coherente con el mapa 3D. El menú de temas se oculta (app/styles.py).
+# Tema oscuro fijo sobre gris «plomo rata» (neutro-cálido, nada azulado). Los tokens viven en app/styles.py.
 [theme]
 base = "dark"
-backgroundColor = "#0b0f17"
-secondaryBackgroundColor = "#182131"
-textColor = "#eef2f7"
-primaryColor = "#8fd3ff"
-linkColor = "#8fd3ff"
-borderColor = "#41506a"
+backgroundColor = "#2a2927"
+secondaryBackgroundColor = "#3c3a37"
+textColor = "#f3efe8"
+primaryColor = "#eee7da"
+linkColor = "#eee7da"
+borderColor = "#8a857c"
 baseFontSize = 17
-baseRadius = "medium"
+baseRadius = "small"
 font = "Atkinson Hyperlegible Next:https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;700&display=swap, sans-serif"
-headingFont = "Space Grotesk:https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap, sans-serif"
+headingFont = "Newsreader:https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap, serif"

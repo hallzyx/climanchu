@@ -69,20 +69,21 @@ def kpis_frazadas(calc: dict, est: list[dict] | None = None) -> str:
             (f"<small>{esc(sub)}</small>" if sub else "") + "</div>"
     detalle = rt.frase_requerido(calc, est or []) or ""
     detalle = detalle[len(c["requerido"]):].strip() if detalle.startswith(c["requerido"]) else ""
-    return ('<div class="cm-kpis">' + k("Frazadas requeridas", c["requerido"], detalle)
-            + k("Netas en almacén", c["neto"], "disponible − comprometido")
-            + k("Frazadas que faltan", c["faltante"], "mínimo conocido" if c["incompleto"] else "") + "</div>")
+    falta = k("Frazadas que faltan", c["faltante"], "mínimo conocido" if c["incompleto"] else "")
+    return ('<div class="cm-kpis">' + falta.replace('class="cm-kpi"', 'class="cm-kpi dest"', 1)
+            + k("Frazadas requeridas", c["requerido"], detalle)
+            + k("Netas en almacén", c["neto"], "disponible − comprometido") + "</div>")
 
 
 # ----------------------------------------------------------------------------- una ficha
 def _ficha(i: int, nombre: str, ctx: dict, r: rc.Requerimiento, error: str | None) -> None:
     c = ctx.get(nombre)
-    with st.container(border=True, key="rec_ficha"):
+    with st.container(key="rec_ficha"):
         cab = f'<h2 class="cm-h2" style="margin:0">{esc(nombre)}</h2>'
         if c:
             clase = rt.CLASE_NIVEL[c["nv"]]
             cab += f'<span class="cm-tag">{c["pos"]}.º en revisar</span>' + styles.nivel_html(clase, c["sym"], c["nivel"], c["desc"])
-        md(f'<div class="cm-ficha-h">{cab}</div>')
+        md(f'<div class="cm-ficha-h">{cab}</div><span class="cm-kick">Personas y alojamiento</span>')
         a, b, s = st.columns(3)
         a.number_input(ui.ETIQUETAS_CAMPO["afectadas"], key=ui.clave_ficha(i, "afectadas"), value=None, step=1,
                        placeholder=ui.NO_REGISTRADO)
@@ -90,7 +91,7 @@ def _ficha(i: int, nombre: str, ctx: dict, r: rc.Requerimiento, error: str | Non
                        placeholder=ui.NO_REGISTRADO)
         s.selectbox(ui.ETIQUETAS_CAMPO["alojamiento"], rc.ALOJAMIENTOS, key=ui.clave_ficha(i, "alojamiento"),
                     format_func=lambda k: rc.ETIQUETAS_ALOJAMIENTO[k])
-        md('<p class="cm-small" style="margin:.4rem 0 0 0"><b>Necesidades particulares</b> · cifras agregadas</p>')
+        md('<span class="cm-kick" style="margin-top:.75rem">Necesidades particulares · solo cifras agregadas</span>')
         c1, c2, c3 = st.columns(3)
         for col, campo in zip((c1, c2, c3), ("ninos_pequenos", "adultos_mayores", "movilidad_reducida")):
             col.number_input(ui.ETIQUETAS_CAMPO[campo], key=ui.clave_ficha(i, campo), value=None, step=1,
@@ -115,29 +116,41 @@ def _ficha(i: int, nombre: str, ctx: dict, r: rc.Requerimiento, error: str | Non
                           f'<span class="cm-small">Falta registrar: {esc(pend)}</span>')
         items = "".join(f'<li><span>{esc(k)}</span><b class="{"na" if not v[0].isdigit() else ""}">{esc(v)}</b></li>'
                         for k, v in ui.resumen_comunidad(r))
-        partes.append(f'<p class="cm-small" style="margin:.7rem 0 0 0"><b>Requerimiento preliminar</b></p>'
+        partes.append(f'<span class="cm-kick" style="margin-top:1.5rem">Requerimiento preliminar</span>'
                       f'<ul class="cm-req">{items}</ul>')
         for av in r.avisos:
-            partes.append(f'<div class="cm-callout" style="margin-top:.5rem">{esc(av)}</div>')
-        md('<div style="margin-top:.6rem">' + "".join(partes) + "</div>")
+            partes.append(f'<p class="cm-small" style="margin-top:.75rem">△ {esc(av)}</p>')
+        md('<div style="margin-top:1rem">' + "".join(partes) + "</div>")
 
 
 # ----------------------------------------------------------------------------- página
+def _cabecera(estado) -> None:
+    """Origen de los datos, «Restablecer» y el aviso obligatorio en una línea; el detalle, en «Más información»."""
+    with st.container(key="rec_cab"):
+        c1, c2 = st.columns([3, 1.4], vertical_alignment="center", gap="medium")
+        with c1:
+            md(f'<span class="cm-origen">{esc(ui.etiqueta_origen(estado))}</span>')
+        with c2:
+            st.button("Restablecer datos de demostración", key=ui.clave("reset"), on_click=ui.restablecer,
+                      args=(estado,), use_container_width=True, icon=":material/restart_alt:")
+        c3, c4 = st.columns([3, 1.4], vertical_alignment="center", gap="medium")
+        with c3:
+            md('<p class="cm-aviso"><b>Preliminar y editable.</b> Las necesidades reales las determina el evaluador '
+               '(EDAN); las cifras de referencia (INDECI) están pendientes de confirmar. Climanchu no reparte bienes.</p>')
+        with c4:
+            with st.popover("Más información", icon=":material/info:", use_container_width=True):
+                md(f'<p>{esc(ui.AVISO_H4)}</p><p>{esc(ui.AVISO_PRIVACIDAD)}</p>'
+                   '<p>Climanchu solo documenta necesidad y faltante: no reparte bienes entre comunidades.</p>'
+                   '<p>Un campo vacío es <b>no registrado</b> (faltan datos), nunca cero.</p>')
+
+
 def render(d: cx.Datos) -> None:
     estado = st.session_state
     nombres = ui.nombres_demo()
     titulo("¿Alcanza el abrigo?",
-           "Registra cuántas personas necesitan abrigo en cada comunidad y qué hay en el almacén. Un campo vacío es "
-           "<b>no registrado</b> (faltan datos), nunca cero.")
-    c1, c2 = st.columns([4, 1.6], vertical_alignment="center")
-    with c1:
-        md(f'<span class="cm-pill demo">{esc(ui.etiqueta_origen(estado))}</span>')
-    with c2:
-        st.button("Restablecer datos de demostración", key=ui.clave("reset"), on_click=ui.restablecer,
-                  args=(estado,), use_container_width=True, icon=":material/restart_alt:")
-    md(f'<div class="cm-callout warn"><b class="t">Preliminar y editable</b>{esc(ui.AVISO_H4)}'
-       f'<br><span class="cm-small">{esc(ui.AVISO_PRIVACIDAD)} Climanchu solo documenta necesidad y faltante: no '
-       'reparte bienes entre comunidades.</span></div>')
+           "Registra cuántas personas necesitan abrigo y qué hay en el almacén. Un campo vacío es "
+           "<b>no registrado</b>, nunca cero.")
+    _cabecera(estado)
 
     calc = cx.calculo_recursos()
     reqs = {r.nombre: r for r in calc["reqs"]}
@@ -159,9 +172,10 @@ def render(d: cx.Datos) -> None:
                    'Corrija el inventario para calcular los faltantes.</div>')
             else:
                 md(tabla_faltantes(ui.filas_faltantes(calc["faltantes"])))
-            md('<p class="cm-small">Faltante = requerido − neto (nunca negativo), redondeado hacia arriba. '
-               '«Mínimo conocido»: a algunas comunidades les faltan datos; no se cuentan como cero y el requerido '
-               'real puede ser mayor.</p>')
+            with st.expander("¿Cómo se calcula el faltante?", icon=":material/calculate:"):
+                md('<p class="cm-small">Faltante = requerido − neto (nunca negativo), redondeado hacia arriba. '
+                   '«Mínimo conocido»: a algunas comunidades les faltan datos; no se cuentan como cero y el requerido '
+                   'real puede ser mayor.</p>')
             md('<h2 class="cm-h2">Requerimiento preliminar por comunidad</h2>')
             md(tabla_requerimiento(ui.filas_requerimiento(calc["reqs"], calc["faltantes"], calc["errores"])))
 
@@ -184,10 +198,10 @@ def render(d: cx.Datos) -> None:
         with t_inv:
             p, inv = st.columns([1, 1.2], gap="large")
             with p:
-                with st.container(border=True, key="rec_pp"):
+                with st.container(key="rec_pp"):
                     md('<h2 class="cm-h2" style="margin-top:0">Cantidad por persona</h2>'
                        '<p class="cm-small">La confirma el evaluador. Solo las frazadas tienen referencia cargada '
-                       '(1 por persona; hasta 3 en zona fría, a decidir). Sin cantidad no se calcula: no se inventan '
+                       '(1 por persona; hasta 3 en zona fría). Sin cantidad no se calcula: no se inventan '
                        'cifras.</p>')
                     for b in rc.BIENES:
                         st.number_input(rc.ETIQUETAS[b], key=ui.clave_pp(b), value=None, step=0.5, format="%g",
@@ -195,17 +209,17 @@ def render(d: cx.Datos) -> None:
                     if calc["error_pp"]:
                         md(f'<div class="cm-callout err"><b class="t">Dato inválido</b>{esc(calc["error_pp"])}.</div>')
             with inv:
-                with st.container(border=True, key="rec_inv"):
+                with st.container(key="rec_inv"):
                     md('<h2 class="cm-h2" style="margin-top:0">Inventario municipal</h2>'
-                       '<p class="cm-small">Disponible en almacén y ya comprometido (reservado para otro uso). '
-                       '<b>Neto</b> = disponible − comprometido: lo que queda libre.</p>')
+                       '<p class="cm-small"><b>Neto</b> = disponible − comprometido (ya reservado para otro uso): '
+                       'lo que queda libre.</p>')
                     for b in rc.BIENES:
-                        md(f'<p class="cm-small" style="margin:.5rem 0 0 0"><b>{esc(rc.ETIQUETAS[b])}</b></p>')
+                        md(f'<span class="cm-kick" style="margin:.75rem 0 0 0">{esc(rc.ETIQUETAS[b])}</span>')
                         c1, c2 = st.columns(2)
                         c1.number_input(f"Disponible · {rc.ETIQUETAS[b]}", key=ui.clave_inv("disponible", b),
                                         value=None, step=1, placeholder=ui.NO_REGISTRADO)
                         c2.number_input(f"Comprometido · {rc.ETIQUETAS[b]}", key=ui.clave_inv("comprometido", b),
                                         value=None, step=1, placeholder=ui.NO_REGISTRADO,
                                         help=styles.GLOSARIO["comprometido"])
-                    md('<p class="cm-small">Una casilla vacía del inventario se cuenta como 0 (criterio del dominio: lo '
-                       'no registrado no se da por disponible).</p>')
+                    md('<p class="cm-small" style="margin-top:1rem">Una casilla vacía del inventario se cuenta como 0 '
+                       '(lo no registrado no se da por disponible).</p>')

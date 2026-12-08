@@ -30,9 +30,10 @@ def estacion_html(e: dict) -> str:
     abrigo = (f'<span class="na">{esc(e["abrigo"])}</span>' if e["abrigo_pend"] else esc(e["abrigo"]))
     return (f'<div class="cm-est"><div class="cm-nodo {e["clase"]}" aria-hidden="true"><span>{e["pos"]}</span></div>'
             f'<div class="cm-est-body"><div class="cm-est-h"><span class="cm-name">{e["pos"]}. {esc(e["nombre"])}</span>'
-            f'{styles.nivel_html(e["clase"], e["sym"], e["nivel"], e["desc"])}{"".join(marcas)}</div>'
-            f'<div class="cm-why">{esc(e["motivo_corto"])}</div><div class="cm-est-dl">'
-            f'{_dato("Peor hora (Lima)", peor)}'
+            f'{styles.nivel_html(e["clase"], e["sym"], e["nivel"], e["desc"])}</div>'
+            f'<div class="cm-why">{esc(e["motivo_corto"])}</div>'
+            + (f'<div class="cm-tags">{"".join(marcas)}</div>' if marcas else "")
+            + f'<div class="cm-est-dl">{_dato("Peor hora (Lima)", peor)}'
             f'<div><b>Abrigo requerido (preliminar)</b>{abrigo}</div></div></div></div>')
 
 
@@ -64,13 +65,13 @@ def detalle(e: dict, sigma: dict) -> None:
         t = f'{sigma.get("t", 0.8):g}'.replace(".", ",")
         w = f'{sigma.get("wkmh", 5):g}'.replace(".", ",")
         extra = " El nivel puede cambiar dentro de ese margen: confirmar en campo." if e["incierta"] else ""
-        md(f'<p class="cm-small">Margen de error del modelo: ±{t} °C y ±{w} km/h.{extra}</p>')
+        md(f'<p class="cm-small" style="margin-top:1rem">Margen de error del modelo: ±{t} °C y ±{w} km/h.{extra}</p>')
     if e["cambio"]:
         md(f'<div class="cm-callout"><b class="t">Qué cambia con el modelo de 3 km</b>{esc(e["cambio"])}</div>')
     for av in e["avisos"]:
         md(f'<div class="cm-callout warn">{esc(av)}</div>')
 
-    md('<h3 class="cm-h2" style="margin-top:1rem">Abrigo y ficha</h3>')
+    md('<h3 class="cm-h3">Abrigo y ficha</h3>')
     r = e["req"]
     if e["error"]:
         md(f'<div class="cm-callout err"><b class="t">Dato inválido</b>{esc(e["error"])}. Mientras tanto no se calcula '
@@ -84,9 +85,9 @@ def detalle(e: dict, sigma: dict) -> None:
         items = "".join(f'<li><span>{esc(k)}</span> <b class="{"na" if not v[0].isdigit() else ""}">{esc(v)}</b></li>'
                         for k, v in ui.resumen_comunidad(r))
         md(f"<div>{estado}</div>{abrigo}<ul class='cm-req'>{items}</ul>"
-           '<p class="cm-small">Requerimiento preliminar de esta comunidad: personas × cantidad por persona, redondeado '
-           'hacia arriba. El faltante se calcula solo en total, frente al inventario: Climanchu no reparte bienes '
-           'entre comunidades.</p>')
+           '<p class="cm-small" style="margin-top:1rem">Requerimiento preliminar de esta comunidad: personas × '
+           'cantidad por persona, redondeado hacia arriba. El faltante se calcula solo en total, frente al '
+           'inventario: Climanchu no reparte bienes entre comunidades.</p>')
     nombres = ui.nombres_demo()
     if e["nombre"] in nombres and "recursos" in PAGINAS:
         if st.button(f"Editar la ficha de {e['nombre']} en Recursos", icon=":material/edit:", key="dlg_editar"):
@@ -97,7 +98,7 @@ def detalle(e: dict, sigma: dict) -> None:
 
 
 def tarjeta_abrigo_html(calc: dict, est: list[dict], ventana_txt: str) -> str:
-    """Tarjeta grande arriba de la ruta: cuántas frazadas faltan y para qué ventana (M3)."""
+    """La cifra destacada de la página: cuántas frazadas faltan, y para qué ventana (M3)."""
     cierre = rt.cierre_abrigo(calc)
     if cierre is None:
         return ('<div class="cm-callout err"><b class="t">No se puede calcular el faltante</b>Hay un dato inválido en el '
@@ -109,25 +110,24 @@ def tarjeta_abrigo_html(calc: dict, est: list[dict], ventana_txt: str) -> str:
     if not na and falt.split(" ")[0] == "0":
         grande = "No faltan frazadas" + (" (con los datos conocidos)" if cierre["incompleto"] else "")
     req = rt.frase_requerido(calc, est) or ""
-    return (f'<div class="cm-kpis" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">'
-            f'<div class="cm-kpi"><span>Abrigo</span><b class="{"na" if na else ""}">{esc(grande)}</b>'
+    return (f'<div class="cm-kpis">'
+            f'<div class="cm-kpi dest"><span>Abrigo</span><b class="{"na" if na else ""}">{esc(grande)}</b>'
             f'<small>Requeridas: {esc(req)} · netas en almacén: {esc(cierre["neto"])}</small></div>'
             f'<div class="cm-kpi"><span class="cm-def" title="{esc(styles.GLOSARIO["ventana"])}">Ventana evaluada</span>'
-            f'<b style="font-size:1.1rem">{ventana_txt}</b></div></div>')
+            f'<b style="font-family:var(--body);font-size:1.1rem">{ventana_txt}</b></div></div>')
 
 
 def render(d: cx.Datos) -> None:
     titulo("¿En qué orden llevo el abrigo?",
-           "Recorrido sugerido según la prioridad de revisión, de la primera a la última comunidad. "
-           "La línea solo indica <b>orden de visita</b>: no hay datos de vías, así que no muestra distancias "
-           "ni tiempos de viaje.")
+           "De la primera a la última comunidad. La línea indica solo el <b>orden de visita</b>: "
+           "no hay datos de vías, distancias ni tiempos.")
     h, largo, sim = cx.ventana(d)
     calc = cx.calculo_recursos()
     est = rt.estaciones(d.prio, d.lima, h, largo, cx.serie(sim), calc, rt.frazadas_por_persona(st.session_state))
     if est:
         md(tarjeta_abrigo_html(calc, est, f"{largo} h desde {esc(d.lima[h])} (hora de Lima)<br>"
-                                          f"<span style='font-weight:400;font-size:.95rem'>{esc(rt.frase_conteo(est))}"
-                                          "</span>"))
+                                          f"<span style='font-weight:400;font-size:.98rem;color:var(--faint)'>"
+                                          f"{esc(rt.frase_conteo(est))}</span>"))
     with st.expander("Cambiar la ventana evaluada (cambia el orden)", expanded=False, icon=":material/schedule:"):
         md(f'<p class="cm-small">{esc(styles.GLOSARIO["ventana"])}</p>')
         cx.controles_ventana(d)
@@ -137,8 +137,8 @@ def render(d: cx.Datos) -> None:
         md('<div class="cm-callout warn"><b class="t">Sin ruta</b>No hay datos de prioridad para esta ventana.</div>')
         return
     cambios = rt.frase_cambios(d.prio, h, largo, cx.serie(sim))
-    md('<p class="cm-p">Abre una estación para ver el detalle.'
-       + (f' Frente al pronóstico global de 27 km: {esc(cambios)}.' if cambios else "") + "</p>")
+    if cambios:
+        md(f'<p class="cm-small" style="margin-top:1.5rem">Frente al pronóstico global de 27 km: {esc(cambios)}.</p>')
 
     sigma = d.prio.get("sigma") or {}
     with st.container(key="ruta_linea"):

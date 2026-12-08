@@ -58,13 +58,13 @@ cx.persistir_estado()
 cx.preparar_modo()
 with st.container(key="cm_barra", horizontal=True, vertical_alignment="center", horizontal_alignment="distribute"):
     st.markdown(styles.marca_html(), unsafe_allow_html=True)
-    zona_fuente = st.container(width="content")
     with st.container(key="cm_modo", width="content"):
         modo_txt = st.segmented_control(
             "Pronóstico", cx.MODOS, key=cx.K_MODO, default=cx.MODOS[0], required=True, label_visibility="collapsed",
             help="Demostración: un ejemplo real de julio 2024, funciona sin internet. "
                  "En vivo: trae el pronóstico de hoy (necesita internet).") or cx.MODOS[0]
 
+zona_fuente = st.container(key="cm_fuente")      # renglón propio: de dónde sale el pronóstico
 with st.spinner("Preparando el pronóstico detallado… (solo la primera vez, unos segundos)"):
     datos = cx.obtener_datos(modo_txt)
 if datos.aviso:                                   # «En vivo» falló: volver a «Demostración» y explicarlo
