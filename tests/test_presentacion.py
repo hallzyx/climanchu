@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT))
 from app import ilustraciones as il  # noqa: E402
 from app import presentacion as pr  # noqa: E402
 from app import styles  # noqa: E402
+from app import tokens as tk  # noqa: E402
 
 # Idea de negocio en lenguaje de calle: estas palabras y cifras técnicas no van ni en las slides ni en las notas
 # (están en el repositorio y la documentación).
@@ -150,8 +151,10 @@ def test_css_de_la_slide_usa_tokens():
             assert not re.search(r"\d(?:px|rem|cqw|em)\b", sin_vars), (prop, val)      # espacios y tamaños: tokens
     for k in ("sl-titulo", "sl-cuerpo", "sl-notas", "sl-proporcion", "sl-dibujo", "sl-leyenda"):
         assert f"--{k}:" in raiz
-    notas = re.search(r"\.st-key-ppt_notas\{([^}]*)\}", resto).group(1)
-    assert "margin-top:var(--aire-bloque)" in notas                     # las notas respiran
+    notas = re.search(r'\[class\*="st-key-ppt_notas_"\]\{([^}]*)\}', resto).group(1)
+    assert "margin-top:var(--aire-bloque)" in notas                     # las notas respiran (vista ?notas=1)
+    cajon = re.search(r"\.cm-ppt-notas\{([^}]*)\}", resto).group(1)
+    assert "padding:var(--aire-grupo) var(--e5)" in cajon                # el cajón de notas también respira
 
 
 # ----------------------------------------------------------------------------- página con AppTest
@@ -180,31 +183,157 @@ def ppt():
 
 def test_pagina_ppt_carga_y_abre_la_slide_del_enlace(ppt):
     h = _html(ppt)
-    assert pr.SLIDES[1].titulo.replace(" ", " ") in h.replace(" ", " ")
+    assert pr.SLIDES[1].titulo.replace(" ", " ") in h.replace(" ", " ")
     assert f"2 / {len(pr.SLIDES)}" in h
     assert 'class="cm-sl-fig' in h and "<svg" in h and 'aria-label="El mismo territorio' in h   # la ilustración
-    assert "Notas del orador" in h and pr.SLIDES[1].notas in h
-    assert len(ppt.get("download_button")) == 1
-    assert styles.DISCLAIMER in h
+    activas = re.findall(r'<section class="cm-slide activa" data-slide="(\d)"', h)
+    assert activas == ["2"]                                             # solo la del enlace se ve
+    assert h.count('<section class="cm-slide') == len(pr.SLIDES)       # las demás esperan (cambio sin recargar)
 
 
-def test_siguiente_avanza_y_anterior_vuelve(ppt):
-    sig = [b for b in ppt.button if b.label == "Siguiente"][0]
-    sig.click().run()
-    assert f"3 / {len(pr.SLIDES)}" in _html(ppt)
-    ant = [b for b in ppt.button if b.label == "Anterior"][0]
-    ant.click().run()
-    assert f"2 / {len(pr.SLIDES)}" in _html(ppt)
+def test_visor_a_pantalla_completa_sin_nada_de_la_app(ppt):
+    """/ppt: solo el visor. Sin barra (marca y selector Demostración/En vivo), fuente del pronóstico ni pie."""
+    h = _html(ppt)
+    assert 'id="cm-ppt"' in h and "cm-ppt grabando" not in h
+    assert styles.DISCLAIMER not in h and "Datos de demostración" not in h
+    assert not ppt.get("segmented_control") and not ppt.get("download_button") and not ppt.button
+    css = styles.CSS
+    regla = re.search(r"\.cm-ppt\{([^}]*)\}", css).group(1)
+    assert "position:fixed" in regla and "inset:0" in regla             # ocupa toda la ventana
+    assert "z-index:var(--z-lienzo)" in regla and int(tk.Z["z-lienzo"]) > 999990   # tapa la cabecera de Streamlit
+    app_py = (ROOT / "app" / "app.py").read_text(encoding="utf-8")
+    assert 'position="hidden" if GRABANDO or presentacion.visor_en_url() else "top"' in app_py   # sin menú arriba
+    lienzo = re.search(r"\.cm-ppt-lienzo\{([^}]*)\}", css).group(1)
+    assert "calc(100vh * 16 / 9)" in lienzo and "100vw" in lienzo       # 16:9 que llena la ventana (franjas)
+    assert "container-type:inline-size" in lienzo                       # todo escala con el lienzo (cqw)
+
+
+def test_panel_de_notas_con_el_texto_integro_y_controles(ppt):
+    h = _html(ppt)
+    for i, s in enumerate(pr.SLIDES, 1):
+        assert f'data-slide="{i}"><p class="cm-ppt-nota-cab">Notas · slide {i} de {len(pr.SLIDES)}' in h
+        assert f'<p class="cm-notas">{s.notas}</p>' in h               # íntegro, sin recortar
+    assert 'class="cm-ppt-nota activa" data-slide="2"' in h
+    for accion in ("ant", "sig", "notas", "full"):
+        assert f'data-ppt="{accion}"' in h
+    assert "Pantalla completa (F)" in h and "Notas del orador (N)" in h
+    assert 'href="?notas=1"' in h and 'href="./"' in h                 # notas y descarga; salir a Inicio
+    assert len(re.findall(r'class="cm-ppt-punto[ "]', h)) == len(pr.SLIDES)  # progreso
+
+
+@pytest.mark.parametrize("n,esperado", [("1", 1), ("4", 4), ("9", 4), ("x", 1)])
+def test_slide_de_la_direccion(n, esperado):
+    h = _html(_app(slide=n))
+    assert re.findall(r'<section class="cm-slide activa" data-slide="(\d)"', h) == [str(esperado)]
+    ant, sig = (re.search(rf'class="cm-ppt-btn" data-ppt="{a}"[^>]*>', h).group(0) for a in ("ant", "sig"))
+    assert ("disabled" in ant) == (esperado == 1) and ("disabled" in sig) == (esperado == len(pr.SLIDES))
+
+
+def test_vista_de_notas_conserva_notas_fuentes_y_descarga():
+    at = _app(notas="1", slide="2")
+    h = _html(at)
+    assert 'id="cm-ppt"' not in h
+    for i, s in enumerate(pr.SLIDES, 1):
+        assert f"Notas del orador · slide {i}" in h and s.notas in h and f"≈ {s.segundos} s" in h
+        assert f'href="?slide={i}"' in h                                  # presentar desde esa slide
+    assert pr.SLIDES[0].url in h and all(u in h for u in pr.SLIDES[0].contexto)
+    assert len(at.get("download_button")) == 1
+    assert styles.DISCLAIMER in h                                       # aquí sí está la app con su pie
 
 
 def test_modo_grabacion_deja_solo_la_slide():
     at = _app(slide="1", grabar="1")
     h = _html(at)
-    assert "cm-slide-marco grabando" in h
-    assert "Notas del orador" not in h and pr.SLIDES[0].notas not in h
+    assert 'class="cm-ppt grabando"' in h
+    assert "Notas del orador" not in h and pr.SLIDES[0].notas not in h and 'id="cm-ppt-notas"' not in h
+    assert '<nav class="cm-ppt-ctl"' not in h                                       # sin controles visibles
     assert not at.get("download_button")
     assert styles.DISCLAIMER not in h and "Datos de demostración" not in h   # sin cabecera ni pie: solo la slide
-    assert at.toggle(key="ppt_grabar").value is True
+    assert re.findall(r'<section class="cm-slide activa" data-slide="(\d)"', h) == ["1"]
+
+
+def test_grabar_tiene_prioridad_sobre_notas():
+    h = _html(_app(slide="3", grabar="1", notas="1"))
+    assert 'class="cm-ppt grabando"' in h and "Notas del orador" not in h
+
+
+# ----------------------------------------------------------------------------- visor (JS)
+def test_visor_js_atajos_y_movimiento_reducido():
+    js = styles.PPT_VISOR_NUCLEO
+    for k in ("ArrowRight", "ArrowLeft", "PageDown", "PageUp", "Home", "End", "'f'", "'n'", "Escape", "' '"):
+        assert k in js, k
+    assert "requestFullscreen" in js and "exitFullscreen" in js and "fullscreenchange" in js
+    assert "history.replaceState" in js and "searchParams.set('slide'" in js
+    assert "OCULTAR_MS = 2500" in js
+    assert "cm-ppt-visor" in styles.PPT_VISOR_JS and "window.parent" in styles.PPT_VISOR_JS
+    reducido = re.findall(r"@media \(prefers-reduced-motion:reduce\)\{([^\n]*)", styles.CSS)
+    assert any(".cm-ppt-ctl" in r and ".cm-ppt-notas" in r and "transition:none" in r for r in reducido)
+    assert any(".cm-slide>*" in r and "animation:none" in r for r in reducido)
+    grab = re.search(r"\.cm-ppt\.grabando[^{]*\{([^}]*)\}", styles.CSS).group(1)
+    assert "cursor:none" in grab                                        # ni el puntero sale en la grabación
+
+
+def _chromium():
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        pytest.skip("Playwright no está instalado")
+    import os
+    ruta = os.environ.get("CM_CHROMIUM", "/opt/pw-browsers/chromium")
+    if not Path(ruta).exists():
+        pytest.skip("no hay Chromium para probar el JS del visor")
+    return sync_playwright, ruta
+
+
+def test_visor_js_en_un_navegador_real():
+    """Ejecuta el JS del visor sobre el HTML real (sin Streamlit): teclas, clic, dirección, notas y controles."""
+    from app.paginas import presentacion as vista
+    sync_playwright, ruta = _chromium()
+    pagina = ("<!doctype html><html><head><meta charset='utf-8'>" + styles.CSS.replace("%%", "%") +
+              "</head><body><div class='stApp'>" + vista.visor_html(1) + "</div></body></html>")
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path=ruta, args=["--no-sandbox"])
+        pg = b.new_page(viewport={"width": 1280, "height": 720})
+        pg.route("http://cm.test/ppt*", lambda r: r.fulfill(body=pagina, content_type="text/html"))
+        pg.goto("http://cm.test/ppt?slide=1")
+        pg.add_script_tag(content=styles.PPT_VISOR_NUCLEO)
+        i = "() => [document.getElementById('cm-ppt').dataset.i, location.search]"
+        pg.keyboard.press("ArrowRight")
+        assert pg.evaluate(i) == ["2", "?slide=2"]
+        assert pg.locator(".cm-slide.activa").get_attribute("data-slide") == "2"
+        assert pg.locator(".cm-ppt-cont").text_content() == f"2 / {len(pr.SLIDES)}"
+        pg.keyboard.press("End")
+        assert pg.evaluate(i)[0] == str(len(pr.SLIDES))
+        assert pg.locator('.cm-ppt-btn[data-ppt="sig"]').is_disabled()
+        pg.keyboard.press("ArrowRight")                                 # no pasa de la última
+        assert pg.evaluate(i)[0] == str(len(pr.SLIDES))
+        pg.keyboard.press("Home"); pg.keyboard.press("PageDown"); pg.keyboard.press(" ")
+        assert pg.evaluate(i)[0] == "3"
+        pg.keyboard.press("ArrowLeft")
+        assert pg.evaluate(i)[0] == "2"
+        pg.mouse.click(1250, 360)                                       # tercio derecho: avanza
+        assert pg.evaluate(i)[0] == "3"
+        pg.mouse.click(30, 360)                                         # tercio izquierdo: retrocede
+        assert pg.evaluate(i)[0] == "2"
+        assert not pg.locator("#cm-ppt").evaluate("v => v.classList.contains('con-notas')")
+        pg.keyboard.press("n")
+        assert pg.locator("#cm-ppt").evaluate("v => v.classList.contains('con-notas')")
+        assert pr.SLIDES[1].notas in pg.locator(".cm-ppt-nota.activa").text_content()
+        pg.keyboard.press("Escape")
+        assert not pg.locator("#cm-ppt").evaluate("v => v.classList.contains('con-notas')")
+        ctl = "() => getComputedStyle(document.querySelector('.cm-ppt-ctl')).visibility"
+        pg.wait_for_timeout(styles.PPT_OCULTAR_MS + 600)
+        assert pg.evaluate(ctl) == "hidden"                             # ratón quieto: sin controles
+        pg.mouse.move(600, 300); pg.mouse.move(620, 310)
+        pg.wait_for_timeout(300)
+        assert pg.evaluate(ctl) == "visible"
+        pg.wait_for_timeout(styles.PPT_OCULTAR_MS + 600)
+        assert pg.evaluate(ctl) == "hidden"                             # se esconden solos
+        lienzo = pg.evaluate("() => { const r = document.querySelector('.cm-ppt-lienzo').getBoundingClientRect();"
+                             " const v = document.getElementById('cm-ppt');"
+                             " return [r.width, r.height, v.scrollHeight <= v.clientHeight]; }")
+        assert lienzo[0] == 1280 and abs(lienzo[1] - 720) < 1 and lienzo[2]   # llena la ventana, sin scroll
+        b.close()
 
 
 # ----------------------------------------------------------------------------- vínculo con El Niño costero (sin causalidad)

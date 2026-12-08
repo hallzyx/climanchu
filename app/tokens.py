@@ -88,7 +88,8 @@ BORDE = {"b1": "1px", "b2": "2px", "b3": "3px", "b4": "4px"}
 SOMBRA = {"s-pop": "0 8px 24px rgba(0,0,0,.45)", "s-foco": "0 0 0 3px"}
 DURACION = {"d-rapida": "120ms", "d-media": "180ms"}           # ≤ 200 ms; se anulan con prefers-reduced-motion
 ICONO = {"i-s": "1.125rem", "i-m": "1.375rem", "i-l": "1.75rem", "i-gap": ".5rem"}
-Z = {"z-base": "0", "z-nodo": "1", "z-banda": "2", "z-pop": "1000"}
+Z = {"z-base": "0", "z-nodo": "1", "z-banda": "2", "z-pop": "1000",
+     "z-lienzo": "1000000"}   # visor de /ppt: por encima de la cabecera de Streamlit (z ≈ 999990)
 TACTIL = {"min-tactil": "44px", "lectura": "68ch", "contenido": "1200px"}
 MOTIVO = {"m-banda": "12px", "m-sep": "10px", "m-franja": "8px"}
 # Respiración: espacios MÍNIMOS entre bloques (1rem = 17 px). Regla: los elementos respiran; entre bloques hermanos
@@ -113,7 +114,8 @@ SLIDE = {
     "sl-proporcion": "16 / 9",
     "sl-titulo": "3.7cqw",     # ≈ 44 px en una slide de 1200 px (título de una línea)
     "sl-cifra": "6.2cqw",      # ≈ 74 px
-    "sl-dibujo": "17.5cqw",    # alto máximo de cada ilustración (≈ 210 px); en un teléfono manda el ancho
+    "sl-dibujo": "14cqw",      # alto máximo de cada ilustración (≈ 270 px a 1920); en un teléfono manda el ancho
+    "sl-leyenda-ancho": "40cqw",  # ancho máximo de la leyenda con dos dibujos: escala con el lienzo (no se parte)
     "sl-cuerpo": "2.45cqw",    # ≈ 29 px
     "sl-leyenda": "2.1cqw",    # ≈ 25 px: lo que dice cada ilustración
     "sl-etiqueta": "1.9cqw",   # ≈ 23 px
@@ -137,6 +139,7 @@ ICONOS = {
     "umbral": "thermostat", "glosario": "menu_book", "mapa3d": "3d_rotation", "sin_red": "cloud_off",
     "aviso": "warning", "error": "error", "ok": "check_circle", "pendiente": "pending", "marca": "landscape",
     "presentacion": "co_present", "anterior": "arrow_back", "siguiente": "arrow_forward", "grabar": "videocam",
+    "salir": "close", "pantalla": "fullscreen", "notas": "speaker_notes",
 }
 
 

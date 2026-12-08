@@ -9,7 +9,7 @@ la fuente del pronóstico y el selector Demostración/En vivo, y el aviso legal)
     /informe    Informe       ¿Qué reporto?  (PDF)
     /ayuda      Cómo se lee
     /agentes    Conectar un agente (opcional, MCP de solo lectura)
-    /ppt        Presentación (slides y notas del orador para abrir el video; ?slide=2, ?grabar=1)
+    /ppt        Presentación a pantalla completa (slides para abrir el video; ?slide=2, ?grabar=1, ?notas=1)
     /diseno     Sistema de diseño (tokens, iconos, componentes y motivos andinos)
 
 El pronóstico se guarda en caché (`contexto.pronostico`): cambiar de página no lo recalcula.
@@ -58,42 +58,6 @@ cx.persistir_estado()
 # Modo grabación de /ppt: solo la slide (sin navegación, cabecera ni pie). Se lee de la dirección (?grabar=1).
 GRABANDO = presentacion.grabando()
 
-# ----------------------------------------------------------------------------- barra común (igual en todas las páginas)
-cx.preparar_modo()
-if GRABANDO:                                       # sin barra: se conserva el modo elegido
-    modo_txt = st.session_state.get(cx.K_MODO) or cx.MODOS[0]
-    st.session_state[cx.K_MODO] = modo_txt             # el selector no se dibuja: que no se pierda su valor
-else:
-    with st.container(key="cm_barra", horizontal=True, vertical_alignment="center",
-                      horizontal_alignment="distribute"):
-        st.markdown(styles.marca_html(), unsafe_allow_html=True)
-        with st.container(key="cm_modo", width="content"):
-            modo_txt = st.segmented_control(
-                "Pronóstico", cx.MODOS, key=cx.K_MODO, default=cx.MODOS[0], required=True,
-                label_visibility="collapsed",
-                help="Demostración: un ejemplo real de julio 2024, funciona sin internet. "
-                     "En vivo: trae el pronóstico de hoy (necesita internet).") or cx.MODOS[0]
-
-zona_fuente = st.empty() if GRABANDO else st.container(key="cm_fuente")   # renglón propio: de dónde sale el pronóstico
-with st.spinner("Preparando el pronóstico detallado… (solo la primera vez, unos segundos)"):
-    datos = cx.obtener_datos(modo_txt)
-if datos.aviso:                                   # «En vivo» falló: volver a «Demostración» y explicarlo
-    st.session_state[cx.K_FALLO_VIVO] = datos.aviso
-    st.session_state[cx.K_VOLVER_DEMO] = True
-    st.rerun()
-if not GRABANDO:
-    zona_fuente.markdown(styles.source_html(datos.fuente, datos.rango, datos.segundos), unsafe_allow_html=True)
-if st.session_state.get(cx.K_FALLO_VIVO):
-    with st.container(key="cm_aviso_vivo"):
-        st.warning(cx.AVISO_VIVO, icon=styles.ic("sin_red"))
-        c1, c2 = st.columns([4, 1], vertical_alignment="center")
-        with c1:
-            with st.expander("Detalle técnico"):
-                st.code(st.session_state[cx.K_FALLO_VIVO], language=None, wrap_lines=True)
-        with c2:
-            st.button("Entendido", key="cm_aviso_vivo_ok", use_container_width=True,
-                      on_click=lambda: st.session_state.pop(cx.K_FALLO_VIVO, None))
-
 
 # ----------------------------------------------------------------------------- páginas
 def _pagina(render, nombre: str):
@@ -121,13 +85,53 @@ PAGINAS.update({
     "diseno": st.Page(_pagina(diseno.render, "diseno"), title="Sistema de diseño", icon=styles.ic("diseno"),
                       url_path="diseno", visibility="hidden"),
 })
-pagina = st.navigation(list(PAGINAS.values()), position="hidden" if GRABANDO else "top")
+pagina = st.navigation(list(PAGINAS.values()),
+                       position="hidden" if GRABANDO or presentacion.visor_en_url() else "top")
 if GRABANDO and pagina.url_path != "ppt":           # el modo grabación solo existe en /ppt
     st.query_params.pop("grabar", None)
     st.rerun()
+# Visor de /ppt a pantalla completa (y modo grabación): solo la slide; sin barra, fuente del pronóstico ni pie.
+SOLO_SLIDE = GRABANDO or presentacion.pantalla_completa(pagina.url_path)
+
+# ----------------------------------------------------------------------------- barra común (igual en todas las páginas)
+cx.preparar_modo()
+if SOLO_SLIDE:                                     # sin barra: se conserva el modo elegido
+    modo_txt = st.session_state.get(cx.K_MODO) or cx.MODOS[0]
+    st.session_state[cx.K_MODO] = modo_txt             # el selector no se dibuja: que no se pierda su valor
+else:
+    with st.container(key="cm_barra", horizontal=True, vertical_alignment="center",
+                      horizontal_alignment="distribute"):
+        st.markdown(styles.marca_html(), unsafe_allow_html=True)
+        with st.container(key="cm_modo", width="content"):
+            modo_txt = st.segmented_control(
+                "Pronóstico", cx.MODOS, key=cx.K_MODO, default=cx.MODOS[0], required=True,
+                label_visibility="collapsed",
+                help="Demostración: un ejemplo real de julio 2024, funciona sin internet. "
+                     "En vivo: trae el pronóstico de hoy (necesita internet).") or cx.MODOS[0]
+
+zona_fuente = st.empty() if SOLO_SLIDE else st.container(key="cm_fuente")   # renglón propio: de dónde sale el pronóstico
+with st.spinner("Preparando el pronóstico detallado… (solo la primera vez, unos segundos)"):
+    datos = cx.obtener_datos(modo_txt)
+if datos.aviso:                                   # «En vivo» falló: volver a «Demostración» y explicarlo
+    st.session_state[cx.K_FALLO_VIVO] = datos.aviso
+    st.session_state[cx.K_VOLVER_DEMO] = True
+    st.rerun()
+if not SOLO_SLIDE:
+    zona_fuente.markdown(styles.source_html(datos.fuente, datos.rango, datos.segundos), unsafe_allow_html=True)
+if st.session_state.get(cx.K_FALLO_VIVO):
+    with st.container(key="cm_aviso_vivo"):
+        st.warning(cx.AVISO_VIVO, icon=styles.ic("sin_red"))
+        c1, c2 = st.columns([4, 1], vertical_alignment="center")
+        with c1:
+            with st.expander("Detalle técnico"):
+                st.code(st.session_state[cx.K_FALLO_VIVO], language=None, wrap_lines=True)
+        with c2:
+            st.button("Entendido", key="cm_aviso_vivo_ok", use_container_width=True,
+                      on_click=lambda: st.session_state.pop(cx.K_FALLO_VIVO, None))
+
 pagina.run()
 
-if not GRABANDO:
+if not SOLO_SLIDE:
     st.markdown(styles.footer_html(), unsafe_allow_html=True)
 # En móvil la navegación vive en el menú lateral: se cierra solo al elegir una página (Streamlit no lo hace).
 components.html(styles.CIERRA_MENU_JS, height=0)

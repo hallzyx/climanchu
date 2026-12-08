@@ -1,12 +1,18 @@
-"""Presentación (/ppt): visor de las slides que abren el video del jurado. Solo dibuja; el contenido (slides y
-notas del orador) vive en app/presentacion.py.
+"""Presentación (/ppt): visor a pantalla completa de las slides que abren el video del jurado. Solo dibuja; el
+contenido (slides y notas del orador) vive en app/presentacion.py.
 
-- `/ppt?slide=2` abre directamente la slide 2; Anterior / Siguiente actualizan la dirección.
-- Flechas ← → (o AvPág / RePág) cambian de slide (app/styles.py: PPT_TECLAS_JS).
-- Modo grabación (`/ppt?grabar=1`): app/app.py oculta la navegación, la cabecera y el pie; aquí se ocultan el título
-  y las notas, y la slide se ajusta al alto de la ventana (16:9). La slide conserva todo su aire interior.
+- `/ppt` abre el visor: la slide (lienzo 16:9) ocupa toda la ventana, con franjas del color de fondo si la pantalla
+  no es 16:9. app/app.py no dibuja navegación, cabecera, fuente del pronóstico ni pie (`pantalla_completa()`).
+- `/ppt?slide=2` abre la slide 2; al cambiar de slide la dirección se actualiza (sin recargar).
+- Atajos (app/styles.py: PPT_VISOR_JS): ← → AvPág RePág espacio, Inicio/Fin, F pantalla completa real del
+  navegador (Fullscreen API), N notas del orador, Esc sale. Clic en el tercio izquierdo/derecho retrocede/avanza.
+  Los controles aparecen al mover el ratón y se esconden solos a los 2,5 s.
+- `/ppt?grabar=1`: modo limpio para grabar: sin controles visibles y sin notas (las teclas siguen funcionando).
+- `/ppt?notas=1`: «Notas y guion»: las notas de todas las slides y la descarga (.md), con la app alrededor.
 """
 from __future__ import annotations
+
+from urllib.parse import urlparse
 
 import streamlit as st
 import streamlit.components.v1 as components
@@ -16,8 +22,6 @@ from .. import ilustraciones as il
 from .. import presentacion as pr
 from .. import styles
 from . import esc, md, titulo
-
-K_GRABAR = "ppt_grabar"
 
 
 def indice() -> int:
@@ -33,15 +37,24 @@ def grabando() -> bool:
     return st.query_params.get("grabar") == "1"
 
 
-def _ir(n: int) -> None:
-    st.query_params["slide"] = str(n)
+def ver_notas() -> bool:
+    """`?notas=1`: vista «Notas y guion» (con la app alrededor) en lugar del visor a pantalla completa."""
+    return st.query_params.get("notas") == "1" and not grabando()
 
 
-def _cambiar_grabacion() -> None:
-    if st.session_state.get(K_GRABAR):
-        st.query_params["grabar"] = "1"
-    else:
-        st.query_params.pop("grabar", None)
+def visor_en_url() -> bool:
+    """¿La dirección del navegador es el visor (/ppt sin ?notas=1)? Se mira ANTES de st.navigation para no dibujar
+    la navegación de arriba. Si la dirección no se conoce (p. ej., en pruebas), el visor la tapa igual (z-lienzo)."""
+    try:
+        ruta = urlparse(st.context.url or "").path
+    except Exception:  # noqa: BLE001 - sin contexto de navegador
+        ruta = ""
+    return ruta.rstrip("/").endswith("/ppt") and not ver_notas()
+
+
+def pantalla_completa(url_path: str) -> bool:
+    """¿La página actual es el visor a pantalla completa? Entonces app/app.py no dibuja nada de la app."""
+    return url_path == "ppt" and not ver_notas()
 
 
 def _panel(p: pr.Panel) -> str:
@@ -60,51 +73,93 @@ def _conector(txt: str) -> str:
             '<path d="M42 2L58 12L42 22Z" style="fill:var(--naranja)"/></svg></div>')
 
 
-def slide_html(i: int, grabar: bool = False) -> str:
+def slide_html(i: int, activa: bool = True) -> str:
+    """Una slide (sección 16:9). En el visor solo la `activa` se ve; las demás esperan ocultas (cambio instantáneo)."""
     s, n = pr.SLIDES[i - 1], len(pr.SLIDES)
     cab = f'<span class="cm-sl-et">{esc(s.etiqueta)}</span><h2 class="cm-sl-tit">{esc(s.titulo)}</h2>'
     figura = _conector(s.conector).join(_panel(p) for p in s.paneles) if s.conector else \
         "".join(_panel(p) for p in s.paneles)
     cierre = f'<p class="cm-sl-cierre">{esc(s.cierre)}</p>' if s.cierre else ""
-    return (f'<div class="cm-slide-marco{" grabando" if grabar else ""}">'
-            f'<section class="cm-slide" aria-roledescription="slide" aria-label="Slide {i} de {n}: {esc(s.etiqueta)}">'
+    return (f'<section class="cm-slide{" activa" if activa else ""}" data-slide="{i}" aria-roledescription="slide" '
+            f'aria-label="Slide {i} de {n}: {esc(s.etiqueta)}"{"" if activa else " aria-hidden=true"}>'
             f'<div class="cm-sl-cab">{cab}</div>'
             f'<div class="cm-sl-fig n{len(s.paneles)}{" con" if s.conector else ""}">{figura}</div>{cierre}'
             f'<div class="cm-sl-pie"><span>{esc(s.pie)}</span><b aria-hidden="true">{i} / {n}</b></div>'
-            "</section></div>")
+            "</section>")
+
+
+def _nota_html(i: int, activa: bool) -> str:
+    s, n = pr.SLIDES[i - 1], len(pr.SLIDES)
+    return (f'<div class="cm-ppt-nota{" activa" if activa else ""}" data-slide="{i}">'
+            f'<p class="cm-ppt-nota-cab">Notas · slide {i} de {n} · ≈ {s.segundos} s</p>'
+            f'<p class="cm-notas">{esc(s.notas)}</p></div>')
+
+
+def _boton(accion: str, icono: str, etiqueta: str, texto: str = "", extra: str = "") -> str:
+    vis = f"<span>{esc(texto)}</span>" if texto else ""
+    return (f'<button type="button" class="cm-ppt-btn" data-ppt="{accion}" aria-label="{esc(etiqueta)}" '
+            f'title="{esc(etiqueta)}"{extra}>{styles.icono_html(icono)}{vis}</button>')
+
+
+def visor_html(i: int, grabar: bool = False) -> str:
+    """El visor completo: lienzo con las N slides, zonas de clic, controles, progreso y cajón de notas."""
+    n = len(pr.SLIDES)
+    slides = "".join(slide_html(k, k == i) for k in range(1, n + 1))
+    zonas = ('<button type="button" class="cm-ppt-zona ant" data-ppt="ant" tabindex="-1" aria-label="Slide anterior">'
+             '</button><button type="button" class="cm-ppt-zona sig" data-ppt="sig" tabindex="-1" '
+             'aria-label="Slide siguiente"></button>')
+    if grabar:                                        # modo grabación: solo la slide; las teclas siguen funcionando
+        return (f'<div class="cm-ppt grabando" id="cm-ppt" data-i="{i}" data-n="{n}">'
+                f'<div class="cm-ppt-lienzo">{slides}</div>{zonas}</div>')
+    puntos = "".join(f'<span class="cm-ppt-punto{" activa" if k == i else ""}" data-slide="{k}"></span>'
+                     for k in range(1, n + 1))
+    controles = (
+        '<nav class="cm-ppt-ctl" aria-label="Controles de la presentación">'
+        f'<a class="cm-ppt-btn" href="./" target="_self" title="Salir a Inicio">{styles.icono_html("salir")}'
+        '<span>Salir</span></a>'
+        '<span class="cm-ppt-sep" aria-hidden="true"></span>'
+        + _boton("ant", "anterior", "Anterior (←)", extra=" disabled" if i <= 1 else "")
+        + f'<span class="cm-ppt-pos" aria-live="polite"><b class="cm-ppt-cont">{i} / {n}</b>'
+          f'<span class="cm-ppt-puntos" aria-hidden="true">{puntos}</span></span>'
+        + _boton("sig", "siguiente", "Siguiente (→)", extra=" disabled" if i >= n else "")
+        + '<span class="cm-ppt-sep" aria-hidden="true"></span>'
+        + _boton("notas", "notas", "Notas del orador (N)", "Notas", ' aria-expanded="false" aria-controls="cm-ppt-notas"')
+        + _boton("full", "pantalla", "Pantalla completa (F)", "Pantalla completa", ' aria-pressed="false"')
+        + f'<a class="cm-ppt-btn" href="?notas=1" target="_self" title="Ver todas las notas y descargarlas">'
+          f'{styles.icono_html("descargar")}<span>Notas y descarga</span></a>'
+        '</nav>')
+    notas = "".join(_nota_html(k, k == i) for k in range(1, n + 1))
+    return (f'<div class="cm-ppt" id="cm-ppt" data-i="{i}" data-n="{n}">'
+            f'<div class="cm-ppt-lienzo">{slides}</div>{zonas}'
+            f'<aside class="cm-ppt-notas" id="cm-ppt-notas" aria-label="Notas del orador">{notas}</aside>'
+            f'{controles}</div>')
+
+
+def _render_notas() -> None:
+    """Vista «Notas y guion» (`?notas=1`): lo que antes iba debajo de la slide, para todas, con la descarga."""
+    n = len(pr.SLIDES)
+    titulo("Notas y guion",
+           f"{n} slides para abrir el video (≈ {pr.total_segundos()} s). Las notas se leen tal cual. "
+           f'<a href="?slide=1" target="_self">Presentar a pantalla completa</a> (F: pantalla completa, '
+           "N: notas, flechas: cambiar de slide).")
+    st.download_button("Descargar todas las notas (.md)", pr.notas_texto(), file_name="climanchu-notas-orador.md",
+                       mime="text/markdown", icon=styles.ic("descargar"), key="ppt_descargar")
+    for i, s in enumerate(pr.SLIDES, 1):
+        with st.container(key=f"ppt_notas_{i}"):
+            md(f'<h2 class="cm-h2" style="margin-top:0">Notas del orador · slide {i} · {esc(s.etiqueta)}</h2>'
+               f'<p class="cm-meta">Duración estimada: ≈ {s.segundos} s ({s.palabras} palabras a '
+               f'{pr.PALABRAS_POR_MINUTO} por minuto). Se leen tal cual. '
+               f'<a href="?slide={i}" target="_self">Presentar desde esta slide</a></p>'
+               f'<p class="cm-notas">{esc(s.notas)}</p>'
+               + (f'<p class="cm-small">Fuente: <a href="{esc(s.url)}" target="_blank" rel="noopener">'
+                  f'{esc(s.url)}</a></p>' if s.url else "")
+               + "".join(f'<p class="cm-small">Contexto de la alerta ({esc(pr.AVISO_CONTEXTO)}): '
+                         f'<a href="{esc(u)}" target="_blank" rel="noopener">{esc(u)}</a></p>' for u in s.contexto))
 
 
 def render(d: cx.Datos) -> None:  # noqa: ARG001 - misma firma que las demás páginas
-    i, n, grabar = indice(), len(pr.SLIDES), grabando()
-    st.session_state[K_GRABAR] = grabar
-    if not grabar:
-        titulo("Presentación",
-               f"{n} slides para abrir el video (≈ {pr.total_segundos()} s). Flechas ← → del teclado para avanzar; "
-               "el modo grabación deja solo la slide.")
-    md(slide_html(i, grabar))
-
-    with st.container(key="ppt_controles", horizontal=True, vertical_alignment="center"):
-        with st.container(key="ppt_ant", width="content"):
-            st.button("Anterior", icon=styles.ic("anterior"), disabled=i <= 1, on_click=_ir, args=(i - 1,))
-        md(f'<span class="cm-ppt-pos" aria-live="polite">{i} / {n}</span>')
-        with st.container(key="ppt_sig", width="content"):
-            st.button("Siguiente", icon=styles.ic("siguiente"), type="primary", disabled=i >= n, on_click=_ir,
-                      args=(i + 1,))
-        st.toggle("Modo grabación", key=K_GRABAR, on_change=_cambiar_grabacion,
-                  help="Oculta la navegación, el título y las notas: queda solo la slide, ajustada a la ventana.")
-    components.html(styles.PPT_TECLAS_JS, height=0)
-
-    if grabar:
+    if ver_notas():
+        _render_notas()
         return
-    s = pr.SLIDES[i - 1]
-    with st.container(key="ppt_notas"):
-        md(f'<h2 class="cm-h2" style="margin-top:0">Notas del orador · slide {i}</h2>'
-           f'<p class="cm-meta">Duración estimada: ≈ {s.segundos} s ({s.palabras} palabras a '
-           f'{pr.PALABRAS_POR_MINUTO} por minuto). Se leen tal cual.</p>'
-           f'<p class="cm-notas">{esc(s.notas)}</p>'
-           + (f'<p class="cm-small">Fuente: <a href="{esc(s.url)}" target="_blank" rel="noopener">{esc(s.url)}</a></p>'
-              if s.url else "")
-           + "".join(f'<p class="cm-small">Contexto de la alerta ({esc(pr.AVISO_CONTEXTO)}): '
-                     f'<a href="{esc(u)}" target="_blank" rel="noopener">{esc(u)}</a></p>' for u in s.contexto))
-        st.download_button("Descargar todas las notas (.md)", pr.notas_texto(), file_name="climanchu-notas-orador.md",
-                           mime="text/markdown", icon=styles.ic("descargar"), key="ppt_descargar")
+    md(visor_html(indice(), grabando()))
+    components.html(styles.PPT_VISOR_JS, height=0)
