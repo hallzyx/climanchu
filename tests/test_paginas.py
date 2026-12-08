@@ -225,7 +225,7 @@ def _html(at) -> str:
 
 def test_paginas_registradas_con_url_y_titulos_en_pregunta(app):
     urls = sorted(i["url_pathname"] for i in app._registered_pages.values())
-    assert urls == ["", "agentes", "ayuda", "diseno", "informe", "recursos", "ruta"]
+    assert urls == ["", "agentes", "ayuda", "diseno", "informe", "ppt", "recursos", "ruta"]
     for url, pregunta in (("", "¿Dónde revisar primero?"), ("ruta", "¿En qué orden llevo el abrigo?"),
                           ("recursos", "¿Alcanza el abrigo?"), ("informe", "¿Qué reporto?"),
                           ("ayuda", "¿Cómo se lee Climanchu?"), ("agentes", "asistente de IA")):

@@ -98,7 +98,7 @@ def render(d: cx.Datos) -> None:  # noqa: ARG001 - misma firma que las demás p�
     filas = []
     for nombre, g in (("Radio", tk.RADIO), ("Borde", tk.BORDE), ("Sombra", tk.SOMBRA), ("Duración", tk.DURACION),
                       ("Icono", tk.ICONO), ("Capa (z-index)", tk.Z), ("Medidas", tk.TACTIL), ("Motivo", tk.MOTIVO),
-                      ("Lienzo del mapa", tk.LIENZO)):
+                      ("Lienzo del mapa", tk.LIENZO), ("Slide (/ppt)", tk.SLIDE)):
         filas.append(f"<tr><th>{nombre}</th><td>" + " · ".join(f"<code>{esc(k)}</code> {esc(v)}" for k, v in g.items())
                      + "</td></tr>")
     md('<h2 class="cm-h2">Forma, movimiento y capas</h2><p class="cm-p">Transiciones de 120–180 ms solo en color y '
@@ -157,6 +157,11 @@ def render(d: cx.Datos) -> None:  # noqa: ARG001 - misma firma que las demás p�
        '<div class="cm-callout err"><b class="t">Dato inválido</b>Corrija el valor; mientras tanto no se calcula.</div>'
        f'<div>{styles.sim_html()}</div>'
        f'{styles.vacio_html("Estado vacío: sin datos de prioridad para esta ventana.")}</div>')
+
+    md('<h3 class="cm-h3">Slide</h3><p class="cm-p">Lienzo 16:9 de <code>/ppt</code> (contenido en '
+       '<code>app/presentacion.py</code>): guarda arriba, un mensaje, cifra opcional y fuente en el pie. La letra '
+       'escala con el ancho (tokens <code>sl-*</code>) y nunca baja de la escala base: en un teléfono la slide crece '
+       'en alto.</p>')
 
     md('<h3 class="cm-h3">Tabla</h3><div class="cm-tw"><table class="cm-t"><thead><tr><th>Bien</th><th>Requerido</th>'
        '<th>Neto</th><th>Faltante</th></tr></thead><tbody>'

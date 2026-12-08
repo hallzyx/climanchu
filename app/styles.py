@@ -374,6 +374,46 @@ abbr[title],[title].cm-def{text-decoration:underline dotted;text-underline-offse
 [data-testid="stAlert"] p{font-size:var(--t-m)}
 .stApp :not(pre)>code{color:var(--text) !important;background:var(--s2) !important;font-size:.9em;padding:2px var(--e0);border-radius:var(--r0);white-space:nowrap}
 .cm-ds-row code{white-space:normal !important}
+/* ---------- presentación (/ppt): lienzo 16:9 que escala con su ancho; nunca encoge bajo la escala base ---------- */
+.cm-slide-marco{container-type:inline-size;margin-top:var(--aire-grupo)}
+.cm-slide-marco.grabando{margin-top:0;position:relative;left:50%%;transform:translateX(-50%%);
+  width:min(calc(100vw - 2 * var(--e5)),calc((100vh - var(--e6) - var(--e5)) * 16 / 9))}
+.cm-slide{position:relative;box-sizing:border-box;aspect-ratio:var(--sl-proporcion);display:flex;flex-direction:column;gap:max(var(--aire-grupo),var(--sl-hueco));
+  background:var(--s1);border:var(--b1) solid var(--line);border-radius:var(--r3);
+  padding:calc(max(var(--e4),var(--sl-margen)) + var(--m-banda) + var(--e3)) max(var(--e4),var(--sl-margen)) max(var(--e4),calc(var(--sl-margen) * .7))}
+.cm-slide::before{content:"";position:absolute;left:max(var(--e4),var(--sl-margen));right:max(var(--e4),var(--sl-margen));top:max(var(--e3),calc(var(--sl-margen) / 2));
+  height:var(--m-banda);background:var(--m-guarda) repeat-x left center}
+.cm-sl-main{flex:1;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:max(var(--aire-columna),calc(var(--sl-hueco) * 1.5));align-items:center}
+.cm-sl-main.solo{grid-template-columns:minmax(0,1fr)}
+@media (max-width:640px){.cm-sl-main{grid-template-columns:minmax(0,1fr);align-items:start}}
+.cm-sl-txt{display:flex;flex-direction:column;gap:max(var(--e3),var(--sl-hueco))}
+.cm-sl-et{display:flex;align-items:center;gap:var(--e2);font-size:max(var(--t-s),var(--sl-etiqueta));font-weight:var(--w-fuerte);letter-spacing:.06em;
+  text-transform:uppercase;color:var(--naranja-t);line-height:var(--lh-titulo)}
+.cm-sl-et::before{content:"";flex:0 0 auto;width:.8em;height:.8em;background:var(--m-chakana) no-repeat center/contain}
+.stApp .cm-sl-tit{font-family:var(--f-head);font-size:max(var(--t-h2),var(--sl-titulo)) !important;font-weight:var(--w-medio);line-height:var(--lh-apretada);
+  color:var(--text);margin:0;padding:0 !important;letter-spacing:-.01em;max-width:24ch}
+.cm-sl-main.solo .cm-sl-tit{max-width:28ch}
+.stApp p.cm-sl-cuerpo{font-size:max(var(--t-l),var(--sl-cuerpo)) !important;line-height:var(--lh-titulo);color:var(--muted);margin:0;max-width:34ch}
+.cm-sl-puntos{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:max(var(--e2),calc(var(--sl-hueco) / 2));counter-reset:sl}
+.cm-sl-puntos li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--e3);align-items:baseline;margin:0;
+  font-size:max(var(--t-l),var(--sl-cuerpo));line-height:var(--lh-titulo);color:var(--text)}
+.cm-sl-puntos li::before{content:"";width:.45em;height:.45em;background:var(--naranja);clip-path:polygon(50%% 0,100%% 50%%,50%% 100%%,0 50%%);transform:translateY(-.1em)}
+.cm-sl-puntos.num li{counter-increment:sl}
+.cm-sl-puntos.num li::before{content:counter(sl);width:auto;height:auto;background:none;clip-path:none;transform:none;font-family:var(--f-head);
+  font-weight:var(--w-medio);color:var(--naranja-t);min-width:1.2em}
+.stApp p.cm-sl-cierre{font-size:max(var(--t-m),var(--sl-etiqueta)) !important;line-height:var(--lh-titulo);color:var(--muted);margin:0;max-width:52ch}
+.cm-sl-cifra{padding-top:max(var(--e3),var(--sl-hueco));border-top:var(--b2) solid var(--line2)}
+.cm-sl-cifra b{display:block;font-family:var(--f-head);font-size:max(var(--t-num-xl),var(--sl-cifra));font-weight:var(--w-medio);line-height:var(--lh-apretada);
+  color:var(--naranja-t);font-variant-numeric:lining-nums}
+.cm-sl-cifra span{display:block;margin-top:max(var(--e2),calc(var(--sl-hueco) / 2));font-size:max(var(--t-l),var(--sl-cuerpo));line-height:var(--lh-titulo);color:var(--muted)}
+.cm-sl-pie{display:flex;justify-content:space-between;align-items:flex-end;gap:var(--e4);padding-top:calc(var(--e3) + var(--m-sep));
+  background:var(--m-zigzag) repeat-x left top;font-size:max(var(--t-s),var(--sl-pie));line-height:var(--lh-titulo);color:var(--faint)}
+.cm-sl-pie b{font-family:var(--f-head);font-weight:var(--w-medio);color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.st-key-ppt_controles{margin-top:var(--aire-grupo);gap:var(--e3) var(--aire-columna) !important}
+.cm-ppt-pos{font-family:var(--f-head);font-size:var(--t-name);color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+.st-key-ppt_notas{margin-top:var(--aire-bloque);padding-top:var(--aire-grupo);border-top:var(--b1) solid var(--line);gap:var(--aire-grupo) !important}
+.stApp p.cm-notas{font-size:var(--sl-notas) !important;line-height:var(--lh-texto);color:var(--text);max-width:var(--lectura);margin:0 0 var(--e3) 0}
+.stElementContainer:has(iframe[srcdoc*="cm-ppt-teclas"]){display:none !important}
 </style>
 """ % {"vars": css_vars(), "motivos": mv.css_motivos()}
 
@@ -487,3 +527,29 @@ def explica_svg() -> str:
             f'font-family="Atkinson Hyperlegible Next, system-ui, sans-serif" shape-rendering="crispEdges" '
             f'aria-label="Esquema: un bloque del pronóstico global de unos 27 km, con un solo valor, se abre en '
             f'celdas de 3 km con valores distintos">{izq}{der}{txt}</svg>')
+
+
+# Atajos de teclado de /ppt: flechas ← → (y AvPág/RePág, que usan los presentadores inalámbricos) pulsan los botones
+# nativos «Anterior» y «Siguiente». Se instala una vez en la página principal; ignora las teclas al escribir en un campo.
+PPT_TECLAS_JS = """<script>/* cm-ppt-teclas */
+(function () {
+  var d = window.parent && window.parent.document;
+  if (!d || d.getElementById('cm-ppt-teclas')) return;
+  var s = d.createElement('script');
+  s.id = 'cm-ppt-teclas';
+  s.textContent = "(" + function () {
+    document.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      var t = e.target, tag = t && t.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || (t && t.isContentEditable)) return;
+      var k = ({ArrowRight: 'ppt_sig', PageDown: 'ppt_sig', ArrowLeft: 'ppt_ant', PageUp: 'ppt_ant'})[e.key];
+      if (!k) return;
+      var b = document.querySelector('.st-key-' + k + ' button');
+      if (!b || b.disabled) return;
+      e.preventDefault();
+      b.click();
+    });
+  }.toString() + ")();";
+  d.head.appendChild(s);
+})();
+</script>"""

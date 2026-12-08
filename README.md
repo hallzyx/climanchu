@@ -45,7 +45,8 @@ si no hay red o la cuota diaria está agotada, la app lo avisa en español y sig
 
 | Archivo | Contenido |
 |---|---|
-| `app/app.py` | Punto de entrada multipágina (`st.navigation`): barra con fuente y modo, páginas `/` Inicio, `/ruta`, `/recursos`, `/informe`, `/ayuda`, `/agentes`, aviso legal |
+| `app/app.py` | Punto de entrada multipágina (`st.navigation`): barra con fuente y modo, páginas `/` Inicio, `/ruta`, `/recursos`, `/informe`, `/ayuda`, `/agentes`, `/ppt`, `/diseno`, aviso legal |
+| `app/presentacion.py`, `app/paginas/presentacion.py` | `/ppt`: 4 slides de apertura del video con notas del orador descargables (`/ppt?slide=2`, flechas ← →, modo grabación `/ppt?grabar=1`); el contenido se edita solo en `app/presentacion.py` |
 | `app/contexto.py` | Pronóstico en caché, estado compartido entre páginas (ventana evaluada, datos de Recursos) |
 | `app/paginas/`, `app/recursos_view.py` | Una página por pregunta (¿dónde revisar primero?, ¿en qué orden?, ¿alcanza el abrigo?, ¿qué reporto?) |
 | `app/ruta.py`, `app/agentes.py` | Funciones puras de la ruta de ayuda y de la URL del conector MCP (`tests/test_paginas.py`) |

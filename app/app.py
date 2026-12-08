@@ -9,6 +9,7 @@ la fuente del pronóstico y el selector Demostración/En vivo, y el aviso legal)
     /informe    Informe       ¿Qué reporto?  (PDF)
     /ayuda      Cómo se lee
     /agentes    Conectar un agente (opcional, MCP de solo lectura)
+    /ppt        Presentación (slides y notas del orador para abrir el video; ?slide=2, ?grabar=1)
     /diseno     Sistema de diseño (tokens, iconos, componentes y motivos andinos)
 
 El pronóstico se guarda en caché (`contexto.pronostico`): cambiar de página no lo recalcula.
@@ -48,31 +49,40 @@ _preparar_ruta_de_imports()
 
 from app import contexto as cx  # noqa: E402
 from app import recursos_view, styles  # noqa: E402
-from app.paginas import PAGINAS, agentes, ayuda, diseno, informe, inicio, ruta_ayuda  # noqa: E402
+from app.paginas import PAGINAS, agentes, ayuda, diseno, informe, inicio, presentacion, ruta_ayuda  # noqa: E402
 
 st.set_page_config(page_title="Climanchu · Cordillera Blanca 3 km", page_icon=styles.ic("marca"), layout="wide",
                    initial_sidebar_state="collapsed")
 st.markdown(styles.FONTS + styles.CSS, unsafe_allow_html=True)
 cx.persistir_estado()
+# Modo grabación de /ppt: solo la slide (sin navegación, cabecera ni pie). Se lee de la dirección (?grabar=1).
+GRABANDO = presentacion.grabando()
 
 # ----------------------------------------------------------------------------- barra común (igual en todas las páginas)
 cx.preparar_modo()
-with st.container(key="cm_barra", horizontal=True, vertical_alignment="center", horizontal_alignment="distribute"):
-    st.markdown(styles.marca_html(), unsafe_allow_html=True)
-    with st.container(key="cm_modo", width="content"):
-        modo_txt = st.segmented_control(
-            "Pronóstico", cx.MODOS, key=cx.K_MODO, default=cx.MODOS[0], required=True, label_visibility="collapsed",
-            help="Demostración: un ejemplo real de julio 2024, funciona sin internet. "
-                 "En vivo: trae el pronóstico de hoy (necesita internet).") or cx.MODOS[0]
+if GRABANDO:                                       # sin barra: se conserva el modo elegido
+    modo_txt = st.session_state.get(cx.K_MODO) or cx.MODOS[0]
+    st.session_state[cx.K_MODO] = modo_txt             # el selector no se dibuja: que no se pierda su valor
+else:
+    with st.container(key="cm_barra", horizontal=True, vertical_alignment="center",
+                      horizontal_alignment="distribute"):
+        st.markdown(styles.marca_html(), unsafe_allow_html=True)
+        with st.container(key="cm_modo", width="content"):
+            modo_txt = st.segmented_control(
+                "Pronóstico", cx.MODOS, key=cx.K_MODO, default=cx.MODOS[0], required=True,
+                label_visibility="collapsed",
+                help="Demostración: un ejemplo real de julio 2024, funciona sin internet. "
+                     "En vivo: trae el pronóstico de hoy (necesita internet).") or cx.MODOS[0]
 
-zona_fuente = st.container(key="cm_fuente")      # renglón propio: de dónde sale el pronóstico
+zona_fuente = st.empty() if GRABANDO else st.container(key="cm_fuente")   # renglón propio: de dónde sale el pronóstico
 with st.spinner("Preparando el pronóstico detallado… (solo la primera vez, unos segundos)"):
     datos = cx.obtener_datos(modo_txt)
 if datos.aviso:                                   # «En vivo» falló: volver a «Demostración» y explicarlo
     st.session_state[cx.K_FALLO_VIVO] = datos.aviso
     st.session_state[cx.K_VOLVER_DEMO] = True
     st.rerun()
-zona_fuente.markdown(styles.source_html(datos.fuente, datos.rango, datos.segundos), unsafe_allow_html=True)
+if not GRABANDO:
+    zona_fuente.markdown(styles.source_html(datos.fuente, datos.rango, datos.segundos), unsafe_allow_html=True)
 if st.session_state.get(cx.K_FALLO_VIVO):
     with st.container(key="cm_aviso_vivo"):
         st.warning(cx.AVISO_VIVO, icon=styles.ic("sin_red"))
@@ -104,12 +114,20 @@ PAGINAS.update({
     "ayuda": st.Page(_pagina(ayuda.render, "ayuda"), title="Cómo se lee", icon=styles.ic("ayuda"), url_path="ayuda"),
     "agentes": st.Page(_pagina(agentes.render, "agentes"), title="Conectar un agente", icon=styles.ic("agente"),
                        url_path="agentes"),
+    # Slides y notas del orador para abrir el video del jurado (antes de «Sistema de diseño»).
+    "ppt": st.Page(_pagina(presentacion.render, "ppt"), title="Presentación", icon=styles.ic("presentacion"),
+                   url_path="ppt"),
     # Última y discreta: documenta tokens, iconos, componentes y motivos andinos (para quien mantiene la app).
     "diseno": st.Page(_pagina(diseno.render, "diseno"), title="Sistema de diseño", icon=styles.ic("diseno"),
                       url_path="diseno"),
 })
-st.navigation(list(PAGINAS.values()), position="top").run()
+pagina = st.navigation(list(PAGINAS.values()), position="hidden" if GRABANDO else "top")
+if GRABANDO and pagina.url_path != "ppt":           # el modo grabación solo existe en /ppt
+    st.query_params.pop("grabar", None)
+    st.rerun()
+pagina.run()
 
-st.markdown(styles.footer_html(), unsafe_allow_html=True)
+if not GRABANDO:
+    st.markdown(styles.footer_html(), unsafe_allow_html=True)
 # En móvil la navegación vive en el menú lateral: se cierra solo al elegir una página (Streamlit no lo hace).
 components.html(styles.CIERRA_MENU_JS, height=0)

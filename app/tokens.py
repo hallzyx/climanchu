@@ -107,9 +107,23 @@ RESPIRACION = {
 # y el resto llega con un scroll natural. El iframe nunca tiene scroll interno: el mapa se adapta al alto que recibe.
 LIENZO = {"mapa-alto": "clamp(520px, 100vh - 220px, 760px)", "mapa-alto-movil": "clamp(560px, 100vh - 200px, 680px)"}
 
+# Presentación (/ppt): la slide escala con su propio ancho (unidades cqw del lienzo 16:9). Con max() nunca baja de
+# la escala base de la app: en un teléfono la slide crece en alto (scroll) en vez de encoger la letra.
+SLIDE = {
+    "sl-proporcion": "16 / 9",
+    "sl-titulo": "4cqw",       # ≈ 48 px en una slide de 1200 px
+    "sl-cifra": "7cqw",        # ≈ 84 px
+    "sl-cuerpo": "2.45cqw",    # ≈ 29 px
+    "sl-etiqueta": "1.9cqw",   # ≈ 23 px
+    "sl-pie": "1.5cqw",        # ≈ 18 px (fuente, en pequeño)
+    "sl-margen": "5cqw",       # relleno interior de la slide
+    "sl-hueco": "2.6cqw",       # aire entre bloques dentro de la slide
+    "sl-notas": "1.375rem",    # notas del orador: ≈ 23 px, cómodas para leer mientras se graba
+}
+
 GRUPOS = {"tamano": TAMANO, "peso": PESO, "interlinea": INTERLINEA, "espacio": ESPACIO, "radio": RADIO,
           "borde": BORDE, "sombra": SOMBRA, "duracion": DURACION, "icono": ICONO, "z": Z, "tactil": TACTIL,
-          "motivo": MOTIVO, "respiracion": RESPIRACION, "lienzo": LIENZO}
+          "motivo": MOTIVO, "respiracion": RESPIRACION, "lienzo": LIENZO, "slide": SLIDE}
 
 # ----------------------------------------------------------------------------- iconos
 # Un solo set: Material Symbols Rounded, el mismo que Streamlit ya trae empaquetado (sin CDN, funciona sin red).
@@ -120,6 +134,7 @@ ICONOS = {
     "reiniciar": "restart_alt", "info": "info", "calcular": "calculate", "hora": "schedule", "lista": "list",
     "umbral": "thermostat", "glosario": "menu_book", "mapa3d": "3d_rotation", "sin_red": "cloud_off",
     "aviso": "warning", "error": "error", "ok": "check_circle", "pendiente": "pending", "marca": "landscape",
+    "presentacion": "co_present", "anterior": "arrow_back", "siguiente": "arrow_forward", "grabar": "videocam",
 }
 
 
