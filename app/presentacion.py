@@ -55,12 +55,12 @@ SLIDES: tuple[Slide, ...] = (
         contexto=("https://www.gob.pe/institucion/senamhi/colecciones/1308-comunicados-enfen",
                   "https://elperuano.pe/noticia/310031-enfen-ratifica-que-nino-costero-mantendra-su-intensidad-"
                   "extraordinaria-hasta-febrero-de-2027"),
-        notas=("Cada año, las heladas y el friaje golpean los Andes. "
-               "El Estado prioriza mil ochenta y ocho distritos en riesgo. "
-               "Y hoy se suma la alerta por El Niño costero: lluvias, huaicos y familias en viviendas dañadas, "
+        notas=("Imagina una noche de helada en la Cordillera Blanca. "
+               "Alguien tiene que decidir a qué comunidad llevar primero el abrigo. "
+               "El Estado ya prioriza mil ochenta y ocho distritos en riesgo, "
+               "y hoy hay alerta por El Niño costero: lluvias, huaicos y familias en viviendas dañadas, "
                "expuestas al frío. "
-               "En la Cordillera Blanca, alguien decide adónde llevar primero el abrigo, "
-               "con un pronóstico hecho para regiones enteras."),
+               "¿Con qué información decide?"),
     ),
     Slide(
         clave="brecha",
@@ -70,10 +70,10 @@ SLIDES: tuple[Slide, ...] = (
         cifra_txt="de diferencia, como máximo, entre valles y punas dentro de un mismo bloque de 27\u00a0km.",
         cuerpo="Un solo valor por bloque esconde qué comunidad pasa la noche más fría.",
         pie="Fuente: pronóstico GFS del reto (julio de 2024) frente a la salida de Climanchu a 3\u00a0km.",
-        notas=("El pronóstico global GFS ve el mundo en bloques de veintisiete kilómetros. "
-               "Un bloque mezcla valles, punas y nevados. "
-               "En los datos del reto vimos hasta veintidós grados y medio de diferencia dentro de un bloque. "
-               "Y el abrigo se reparte por comunidad."),
+        notas=("Decide con un pronóstico global que ve la sierra en bloques de veintisiete kilómetros. "
+               "En los datos del reto, dentro de un solo bloque, vimos hasta veintidós grados y medio "
+               "de diferencia entre un valle y una puna. "
+               "El mismo número para comunidades con noches muy distintas."),
     ),
     Slide(
         clave="solucion",
@@ -86,11 +86,11 @@ SLIDES: tuple[Slide, ...] = (
         cifra_txt="en validación con el modelo de la app. 0,515 en el tablero público, con 12 modelos.",
         pie="Puntaje del reto Hackathon IA PUCP 2026: 0 = climatología, 1 = perfecto. "
             "El tablero público cuenta ≈ 30 % de los datos de prueba.",
-        notas=("Climanchu es un modelo de IA que afina ese pronóstico a tres kilómetros. "
-               "Calcula dos días en unos seis segundos, en una computadora común. "
-               "Ordena comunidades, calcula el abrigo que falta y arma un informe. "
-               "En el reto logramos cero coma cuarenta y ocho en validación "
-               "y cero coma cincuenta y uno en el tablero público."),
+        notas=("Por eso creamos Climanchu: un modelo de inteligencia artificial que afina ese pronóstico "
+               "a tres kilómetros, dos días en unos seis segundos. "
+               "Ordena las comunidades, calcula el abrigo que falta y arma el informe. "
+               "En el reto, cero coma cuarenta y ocho en validación, "
+               "y cero coma quinientos quince en el tablero público con doce modelos."),
     ),
     Slide(
         clave="demo",
@@ -100,11 +100,11 @@ SLIDES: tuple[Slide, ...] = (
         cierre="Datos reales del reto (julio de 2024). Prevé frío y viento: no predice lluvias ni huaicos. "
                "Umbrales del equipo, no oficiales. No reemplaza a SENAMHI ni a la evaluación EDAN.",
         pie="Datos: pronóstico GFS del reto de la Hackathon IA PUCP 2026.",
-        notas=("Vamos a la plataforma, con tres preguntas. "
-               "Dónde revisar primero. En qué orden llevar el abrigo. Y si alcanza. "
+        notas=("Veámoslo con tres preguntas: ¿dónde reviso primero?, ¿en qué orden llevo el abrigo? "
+               "y ¿alcanza el abrigo? "
                "Los datos son reales, de julio de dos mil veinticuatro. "
-               "Climanchu prevé frío y viento; no predice lluvias ni huaicos. "
-               "Apoya la decisión, y no reemplaza a SENAMHI ni al EDAN."),
+               "Climanchu no predice lluvias ni huaicos: prevé frío y viento, "
+               "y apoya la decisión sin reemplazar a SENAMHI ni al EDAN."),
     ),
 )
 
