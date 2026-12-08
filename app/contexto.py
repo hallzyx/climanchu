@@ -16,6 +16,7 @@ from climanchu.forecast import run_forecast
 from climanchu.model.predictor import Climanchu
 
 from . import recursos_ui as ui
+from . import styles
 from .informe_ui import contexto_pronostico
 from .priorizacion import build_priorizacion
 from .services import align_gfs, build_payload, lima_range_label
@@ -147,7 +148,7 @@ def controles_ventana(d: Datos, *, compacto: bool = False) -> tuple[int, int, bo
                          "No es el pronóstico ni cambia el mapa.")
     h, largo, sim = ventana(d)
     if sim:
-        st.markdown('<span class="cm-sim">SIMULACIÓN · NO ES EL PRONÓSTICO</span>', unsafe_allow_html=True)
+        st.markdown(styles.sim_html(), unsafe_allow_html=True)
     return h, largo, sim
 
 

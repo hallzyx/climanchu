@@ -65,7 +65,7 @@ def detalle(e: dict, sigma: dict) -> None:
         t = f'{sigma.get("t", 0.8):g}'.replace(".", ",")
         w = f'{sigma.get("wkmh", 5):g}'.replace(".", ",")
         extra = " El nivel puede cambiar dentro de ese margen: confirmar en campo." if e["incierta"] else ""
-        md(f'<p class="cm-small" style="margin-top:1rem">Margen de error del modelo: ±{t} °C y ±{w} km/h.{extra}</p>')
+        md(f'<p class="cm-small" style="margin-top:var(--e3)">Margen de error del modelo: ±{t} °C y ±{w} km/h.{extra}</p>')
     if e["cambio"]:
         md(f'<div class="cm-callout"><b class="t">Qué cambia con el modelo de 3 km</b>{esc(e["cambio"])}</div>')
     for av in e["avisos"]:
@@ -80,17 +80,17 @@ def detalle(e: dict, sigma: dict) -> None:
         estado = ('<span class="cm-st ok">Ficha completa</span>' if r.estado == "completo" else
                   '<span class="cm-st pend">Faltan datos de la comunidad</span> <span class="cm-small">Falta registrar: '
                   f'{esc(", ".join(r.pendientes) or "corregir el dato inválido")}</span>')
-        abrigo = (f'<p class="cm-why" style="margin:.5rem 0 .2rem 0">Abrigo: <b>{esc(e["abrigo"])}</b></p>'
+        abrigo = (f'<p class="cm-why" style="margin:var(--e1) 0 var(--e0) 0">Abrigo: <b>{esc(e["abrigo"])}</b></p>'
                   if e["abrigo"] else "")
         items = "".join(f'<li><span>{esc(k)}</span> <b class="{"na" if not v[0].isdigit() else ""}">{esc(v)}</b></li>'
                         for k, v in ui.resumen_comunidad(r))
         md(f"<div>{estado}</div>{abrigo}<ul class='cm-req'>{items}</ul>"
-           '<p class="cm-small" style="margin-top:1rem">Requerimiento preliminar de esta comunidad: personas × '
+           '<p class="cm-small" style="margin-top:var(--e3)">Requerimiento preliminar de esta comunidad: personas × '
            'cantidad por persona, redondeado hacia arriba. El faltante se calcula solo en total, frente al '
            'inventario: Climanchu no reparte bienes entre comunidades.</p>')
     nombres = ui.nombres_demo()
     if e["nombre"] in nombres and "recursos" in PAGINAS:
-        if st.button(f"Editar la ficha de {e['nombre']} en Recursos", icon=":material/edit:", key="dlg_editar"):
+        if st.button(f"Editar la ficha de {e['nombre']} en Recursos", icon=styles.ic("editar"), key="dlg_editar"):
             st.session_state[cx.K_COM] = e["nombre"]
             st.session_state[cx.K_TAB] = cx.TAB_FICHAS
             st.switch_page(PAGINAS["recursos"])
@@ -114,7 +114,7 @@ def tarjeta_abrigo_html(calc: dict, est: list[dict], ventana_txt: str) -> str:
             f'<div class="cm-kpi dest"><span>Abrigo</span><b class="{"na" if na else ""}">{esc(grande)}</b>'
             f'<small>Requeridas: {esc(req)} · netas en almacén: {esc(cierre["neto"])}</small></div>'
             f'<div class="cm-kpi"><span class="cm-def" title="{esc(styles.GLOSARIO["ventana"])}">Ventana evaluada</span>'
-            f'<b style="font-family:var(--body);font-size:1.1rem">{ventana_txt}</b></div></div>')
+            f'<b style="font-family:var(--f-body);font-size:var(--t-xl)">{ventana_txt}</b></div></div>')
 
 
 def render(d: cx.Datos) -> None:
@@ -126,19 +126,19 @@ def render(d: cx.Datos) -> None:
     est = rt.estaciones(d.prio, d.lima, h, largo, cx.serie(sim), calc, rt.frazadas_por_persona(st.session_state))
     if est:
         md(tarjeta_abrigo_html(calc, est, f"{largo} h desde {esc(d.lima[h])} (hora de Lima)<br>"
-                                          f"<span style='font-weight:400;font-size:.98rem;color:var(--faint)'>"
+                                          f"<span style='font-weight:var(--w-normal);font-size:.98rem;color:var(--faint)'>"
                                           f"{esc(rt.frase_conteo(est))}</span>"))
-    with st.expander("Cambiar la ventana evaluada (cambia el orden)", expanded=False, icon=":material/schedule:"):
+    with st.expander("Cambiar la ventana evaluada (cambia el orden)", expanded=False, icon=styles.ic("hora")):
         md(f'<p class="cm-small">{esc(styles.GLOSARIO["ventana"])}</p>')
         cx.controles_ventana(d)
     if sim:
-        md('<span class="cm-sim">SIMULACIÓN · NO ES EL PRONÓSTICO</span>')
+        md(styles.sim_html())
     if not est:
-        md('<div class="cm-callout warn"><b class="t">Sin ruta</b>No hay datos de prioridad para esta ventana.</div>')
+        md(styles.vacio_html("Sin ruta: no hay datos de prioridad para esta ventana."))
         return
     cambios = rt.frase_cambios(d.prio, h, largo, cx.serie(sim))
     if cambios:
-        md(f'<p class="cm-small" style="margin-top:1.5rem">Frente al pronóstico global de 27 km: {esc(cambios)}.</p>')
+        md(f'<p class="cm-small" style="margin-top:var(--e4)">Frente al pronóstico global de 27 km: {esc(cambios)}.</p>')
 
     sigma = d.prio.get("sigma") or {}
     with st.container(key="ruta_linea"):
@@ -147,7 +147,7 @@ def render(d: cx.Datos) -> None:
         for k, e in enumerate(est):
             with st.container(key=f"ruta_est_{k}"):
                 md(estacion_html(e))
-                if st.button(f"Ver detalle de {e['nombre']}", key=f"ruta_ver_{k}", icon=":material/open_in_full:"):
+                if st.button(f"Ver detalle de {e['nombre']}", key=f"ruta_ver_{k}", icon=styles.ic("abrir")):
                     detalle(e, sigma)
         with st.container(key="ruta_est_fin"):
             cierre = rt.cierre_abrigo(calc)
@@ -162,4 +162,4 @@ def render(d: cx.Datos) -> None:
             md(_terminal("Fin de la ruta · total de abrigo", txt))
     if "informe" in PAGINAS:
         with st.container(key="cm_siguiente"):
-            st.page_link(PAGINAS["informe"], label="Siguiente: descargar el informe", icon=":material/description:")
+            st.page_link(PAGINAS["informe"], label="Siguiente: descargar el informe", icon=styles.ic("informe"))

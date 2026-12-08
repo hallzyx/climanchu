@@ -9,6 +9,7 @@ la fuente del pronóstico y el selector Demostración/En vivo, y el aviso legal)
     /informe    Informe       ¿Qué reporto?  (PDF)
     /ayuda      Cómo se lee
     /agentes    Conectar un agente (opcional, MCP de solo lectura)
+    /diseno     Sistema de diseño (tokens, iconos, componentes y motivos andinos)
 
 El pronóstico se guarda en caché (`contexto.pronostico`): cambiar de página no lo recalcula.
 """
@@ -47,9 +48,9 @@ _preparar_ruta_de_imports()
 
 from app import contexto as cx  # noqa: E402
 from app import recursos_view, styles  # noqa: E402
-from app.paginas import PAGINAS, agentes, ayuda, informe, inicio, ruta_ayuda  # noqa: E402
+from app.paginas import PAGINAS, agentes, ayuda, diseno, informe, inicio, ruta_ayuda  # noqa: E402
 
-st.set_page_config(page_title="Climanchu · Cordillera Blanca 3 km", page_icon="🧊", layout="wide",
+st.set_page_config(page_title="Climanchu · Cordillera Blanca 3 km", page_icon=styles.ic("marca"), layout="wide",
                    initial_sidebar_state="collapsed")
 st.markdown(styles.FONTS + styles.CSS, unsafe_allow_html=True)
 cx.persistir_estado()
@@ -74,7 +75,7 @@ if datos.aviso:                                   # «En vivo» falló: volver a
 zona_fuente.markdown(styles.source_html(datos.fuente, datos.rango, datos.segundos), unsafe_allow_html=True)
 if st.session_state.get(cx.K_FALLO_VIVO):
     with st.container(key="cm_aviso_vivo"):
-        st.warning(cx.AVISO_VIVO, icon=":material/cloud_off:")
+        st.warning(cx.AVISO_VIVO, icon=styles.ic("sin_red"))
         c1, c2 = st.columns([4, 1], vertical_alignment="center")
         with c1:
             with st.expander("Detalle técnico"):
@@ -93,16 +94,19 @@ def _pagina(render, nombre: str):
 
 
 PAGINAS.update({
-    "inicio": st.Page(_pagina(inicio.render, "inicio"), title="Inicio", icon=":material/home:", url_path="inicio",
+    "inicio": st.Page(_pagina(inicio.render, "inicio"), title="Inicio", icon=styles.ic("inicio"), url_path="inicio",
                       default=True),
-    "ruta": st.Page(_pagina(ruta_ayuda.render, "ruta"), title="Ruta de ayuda", icon=":material/route:", url_path="ruta"),
-    "recursos": st.Page(_pagina(recursos_view.render, "recursos"), title="Recursos", icon=":material/inventory_2:",
+    "ruta": st.Page(_pagina(ruta_ayuda.render, "ruta"), title="Ruta de ayuda", icon=styles.ic("ruta"), url_path="ruta"),
+    "recursos": st.Page(_pagina(recursos_view.render, "recursos"), title="Recursos", icon=styles.ic("recursos"),
                         url_path="recursos"),
-    "informe": st.Page(_pagina(informe.render, "informe"), title="Informe", icon=":material/description:",
+    "informe": st.Page(_pagina(informe.render, "informe"), title="Informe", icon=styles.ic("informe"),
                        url_path="informe"),
-    "ayuda": st.Page(_pagina(ayuda.render, "ayuda"), title="Cómo se lee", icon=":material/help:", url_path="ayuda"),
-    "agentes": st.Page(_pagina(agentes.render, "agentes"), title="Conectar un agente", icon=":material/smart_toy:",
+    "ayuda": st.Page(_pagina(ayuda.render, "ayuda"), title="Cómo se lee", icon=styles.ic("ayuda"), url_path="ayuda"),
+    "agentes": st.Page(_pagina(agentes.render, "agentes"), title="Conectar un agente", icon=styles.ic("agente"),
                        url_path="agentes"),
+    # Última y discreta: documenta tokens, iconos, componentes y motivos andinos (para quien mantiene la app).
+    "diseno": st.Page(_pagina(diseno.render, "diseno"), title="Sistema de diseño", icon=styles.ic("diseno"),
+                      url_path="diseno"),
 })
 st.navigation(list(PAGINAS.values()), position="top").run()
 

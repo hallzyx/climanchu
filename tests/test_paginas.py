@@ -176,9 +176,12 @@ def test_nivel_html_no_depende_del_color():
 
 @pytest.mark.parametrize("fondo", FONDOS)
 def test_textos_base_cumplen_aa(fondo):
-    for color in ("text", "muted", "faint", "papel", "ocre"):
+    for color in ("text", "muted", "faint", "papel", "naranja_t"):     # naranja_t: la marca como texto
         assert _ratio(styles.TOKENS[color], styles.TOKENS[fondo]) >= 4.5, (color, fondo)
-    assert _ratio(styles.TOKENS["tinta"], styles.TOKENS["papel"]) >= 4.5         # texto del botón principal
+    assert _ratio(styles.TOKENS["tinta"], styles.TOKENS["naranja"]) >= 4.5       # texto del botón principal (naranja)
+    assert _ratio(styles.TOKENS["tinta"], styles.TOKENS["naranja_h"]) >= 4.5     # … también al pasar el ratón
+    assert _ratio(styles.TOKENS["tinta"], styles.TOKENS["papel"]) >= 4.5         # selección activa (papel)
+    assert _ratio(styles.TOKENS["naranja"], styles.TOKENS[fondo]) >= 3           # relleno de marca como objeto gráfico
     assert _ratio(styles.TOKENS["line2"], styles.TOKENS["bg"]) >= 3              # bordes de controles (WCAG 1.4.11)
 
 
@@ -222,7 +225,7 @@ def _html(at) -> str:
 
 def test_paginas_registradas_con_url_y_titulos_en_pregunta(app):
     urls = sorted(i["url_pathname"] for i in app._registered_pages.values())
-    assert urls == ["", "agentes", "ayuda", "informe", "recursos", "ruta"]
+    assert urls == ["", "agentes", "ayuda", "diseno", "informe", "recursos", "ruta"]
     for url, pregunta in (("", "¿Dónde revisar primero?"), ("ruta", "¿En qué orden llevo el abrigo?"),
                           ("recursos", "¿Alcanza el abrigo?"), ("informe", "¿Qué reporto?"),
                           ("ayuda", "¿Cómo se lee Climanchu?"), ("agentes", "asistente de IA")):

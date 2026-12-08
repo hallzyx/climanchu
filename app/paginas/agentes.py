@@ -10,6 +10,7 @@ import streamlit as st
 
 from .. import agentes as ag
 from .. import contexto as cx
+from .. import styles
 from . import esc, md, titulo
 
 
@@ -26,7 +27,7 @@ def render(d: cx.Datos) -> None:  # noqa: ARG001 - misma firma que las demás p�
            "conversando. Es de <b>solo lectura</b>: no cambia nada ni ve lo que escribes en Recursos.")
 
     url, origen = ag.url_mcp(_cabeceras(), os.environ)
-    md('<p class="cm-aviso" style="margin-top:1rem"><b>Antes de empezar:</b> el servidor de agentes debe estar '
+    md('<p class="cm-aviso" style="margin-top:var(--e3)"><b>Antes de empezar:</b> el servidor de agentes debe estar '
        'desplegado junto a la app (<code>docker compose</code>, ver <code>docs/AGENTES.md</code>). Esta página no '
        'comprueba la conexión.</p>')
     md('<h2 class="cm-h2">1. Copia la dirección del conector</h2>')
@@ -64,7 +65,7 @@ def render(d: cx.Datos) -> None:  # noqa: ARG001 - misma firma que las demás p�
        + "".join(f'<li>«{esc(q)}»</li>' for q in ag.EJEMPLOS) + "</ul>"
        '<p class="cm-small">Sus respuestas siguen las mismas reglas que la app: «pendiente» significa verificar, nunca '
        '«sin riesgo», y la decisión final es de la autoridad.</p>')
-    with st.expander("Las cinco consultas que puede usar (todas de solo lectura)", icon=":material/list:"):
+    with st.expander("Las cinco consultas que puede usar (todas de solo lectura)", icon=styles.ic("lista")):
         md('<ul class="cm-p">' + "".join(f"<li><b>{esc(t)}</b>: {esc(x)}.</li>" for _, t, x in ag.HERRAMIENTAS)
            + "</ul>")
 

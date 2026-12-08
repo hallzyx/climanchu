@@ -38,15 +38,14 @@ def render(d: cx.Datos) -> None:
         md(f'<p class="cm-meta">Próximas <b>{largo} h</b> desde <b>{esc(a)}</b> (hora de Lima) · '
            f'{esc(rt.frase_conteo(est))}</p>')
     if sim:
-        md('<span class="cm-sim">SIMULACIÓN · NO ES EL PRONÓSTICO</span>')
+        md(styles.sim_html())
     if est:
         md('<div class="cm-top3" role="list" aria-label="Tres primeras comunidades a revisar">'
            + "".join(f'<div role="listitem" style="display:contents">{tarjeta_html(e)}</div>' for e in est[:3])
            + "</div>")
     else:
-        md('<div class="cm-callout warn"><b class="t">Sin prioridad calculada</b>No hay datos de prioridad para '
-           'esta ventana.</div>')
-    enlace("ruta", "Ver la ruta de ayuda completa", icono=":material/route:", primario=True)
+        md(styles.vacio_html("Sin prioridad calculada: no hay datos de prioridad para esta ventana."))
+    enlace("ruta", "Ver la ruta de ayuda completa", icono=styles.ic("ruta"), primario=True)
 
     # Mapa 3D: el componente se incrusta exactamente como antes (mismo HTML y misma altura), dentro de un marco
     # propio: una «ventana» con sus colores, deliberadamente distinta del gris de la libreta.

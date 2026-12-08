@@ -58,14 +58,14 @@ def render(d: cx.Datos) -> None:
        '<li>La ruta indica solo el <b>orden</b> de visita: no hay datos de vías, distancias ni tiempos.</li>'
        '<li>Todas las horas son <b>hora de Lima</b> (UTC−5).</li>'
        f'<li>{esc(styles.DISCLAIMER)}</li></ul>')
-    with st.expander("Umbrales y margen de error", icon=":material/thermostat:"):
+    with st.expander("Umbrales y margen de error", icon=styles.ic("umbral")):
         md('<ul class="cm-p">'
            f'<li>Umbrales: helada ≤ {u.get("helada", 0):g} °C, frío ≤ {u.get("frio", 4):g} °C, viento ≥ '
            f'{u.get("viento", 25):g} km/h, sensación ≤ {_c(u.get("sens", -5))} °C con viento fuerte. Son <b>criterios '
            'propuestos por el equipo, no una norma oficial</b>.</li>'
            f'<li>Margen de error del modelo: ±{_c(s.get("t", 0.8))} °C y ±{_c(s.get("wkmh", 5))} km/h. «Cerca del '
            'umbral» significa que el nivel podría cambiar dentro de ese margen.</li></ul>')
-    with st.expander("Palabras que aparecen en la app", icon=":material/menu_book:"):
+    with st.expander("Palabras que aparecen en la app", icon=styles.ic("glosario")):
         md('<ul class="cm-p">'
            + "".join(f"<li>{esc(t)}</li>" for t in styles.GLOSARIO.values())
            + '<li>Faltan datos de la comunidad: la ficha no tiene personas o alojamiento registrados; su abrigo no se '
@@ -74,7 +74,7 @@ def render(d: cx.Datos) -> None:
              'cuentan como noche).</li>'
              '<li>Datos de demostración: un pronóstico global real (GFS) de julio 2024, el del reto de la Hackathon IA '
              'PUCP 2026. Sirve para probar la app sin internet; no es el pronóstico de hoy.</li></ul>')
-    with st.expander("Cómo mover el mapa 3D", icon=":material/3d_rotation:"):
+    with st.expander("Cómo mover el mapa 3D", icon=styles.ic("mapa3d")):
         md('<p class="cm-p">Arrastra para girar; clic derecho o Mayús + arrastrar para desplazar; rueda para acercar. '
            'Botones <b>Vista norte</b>, <b>Desde arriba</b> y <b>Reiniciar</b>. El deslizador «Pronóstico global '
            '27 km → Climanchu 3 km» anima cómo cada bloque global se abre en sus cubitos.</p>')
