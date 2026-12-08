@@ -12,7 +12,7 @@ from .. import motivos as mv
 from .. import styles
 from .. import tokens as tk
 from . import esc, md, titulo
-from .inicio import tarjeta_html
+from .inicio import fila_html
 
 ROLES = {
     "sunk": "Hundido: marco del mapa, código", "bg": "Fondo de página", "s1": "Superficie: avisos, diálogos",
@@ -88,9 +88,17 @@ def render(d: cx.Datos) -> None:  # noqa: ARG001 - misma firma que las demás p�
        'bloques que dentro de ellos: una idea por bloque.</p>')
     md('<div>' + "".join(f'<div class="cm-ds-row"><code>--{k} · {v}</code><span class="cm-ds-bar" '
                          f'style="width:var(--{k})"></span></div>' for k, v in tk.ESPACIO.items()) + "</div>")
+    md('<h3 class="cm-h3">Regla: los elementos respiran</h3><p class="cm-p">Entre bloques hermanos nunca menos de '
+       f'<code>--aire-grupo</code> ({esc(tk.RESPIRACION["aire-grupo"])}, que con el hueco de Streamlit da unos 42 px); '
+       'entre bloques grandes <code>--aire-bloque</code>; antes del pie <code>--aire-pie</code>. <b>El scroll es '
+       'preferible a la compresión:</b> ninguna página recorta estos espacios para que algo quepa en la primera '
+       'pantalla; si no cabe, se acorta el contenido o se pasa a un desplegable.</p>')
+    md('<div>' + "".join(f'<div class="cm-ds-row"><code>--{k} · {v}</code><span class="cm-ds-bar" '
+                         f'style="width:var(--{k})"></span></div>' for k, v in tk.RESPIRACION.items()) + "</div>")
     filas = []
     for nombre, g in (("Radio", tk.RADIO), ("Borde", tk.BORDE), ("Sombra", tk.SOMBRA), ("Duración", tk.DURACION),
-                      ("Icono", tk.ICONO), ("Capa (z-index)", tk.Z), ("Medidas", tk.TACTIL), ("Motivo", tk.MOTIVO)):
+                      ("Icono", tk.ICONO), ("Capa (z-index)", tk.Z), ("Medidas", tk.TACTIL), ("Motivo", tk.MOTIVO),
+                      ("Lienzo del mapa", tk.LIENZO)):
         filas.append(f"<tr><th>{nombre}</th><td>" + " · ".join(f"<code>{esc(k)}</code> {esc(v)}" for k, v in g.items())
                      + "</td></tr>")
     md('<h2 class="cm-h2">Forma, movimiento y capas</h2><p class="cm-p">Transiciones de 120–180 ms solo en color y '
@@ -140,7 +148,7 @@ def render(d: cx.Datos) -> None:  # noqa: ARG001 - misma firma que las demás p�
           dict(pos=3, nombre="Comunidad sin datos", clase="pend", sym="?", nivel="PENDIENTE", desc="verificar",
                motivo_corto="Faltan horas de pronóstico: verificar. No significa «sin riesgo».", peor="", noche=False,
                incierta=False, empate=False)]
-    md('<div class="cm-top3">' + "".join(f"<div>{tarjeta_html(e)}</div>" for e in ej) + "</div>")
+    md('<div class="cm-top3 cm-franja3">' + "".join(f"<div>{fila_html(e)}</div>" for e in ej) + "</div>")
 
     md('<h3 class="cm-h3">Avisos</h3>')
     md('<div style="display:flex;flex-direction:column;gap:var(--e3)">'

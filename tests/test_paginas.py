@@ -387,9 +387,9 @@ def test_inicio_pregunta_luego_mapa_luego_franja_de_tres_y_boton(app):
         if tipo == "markdown":
             v = el.value
             if 'class="cm-h1"' in v:
-                assert "¿Dónde revisar primero?" in v and 'class="cm-meta"' in v and "Próximas" in v
+                assert "¿Dónde revisar primero?" in v and "Próximas" in v     # la pregunta + su línea de apoyo
                 orden.append("titulo")
-            if 'class="cm-top3 fina"' in v:
+            if 'class="cm-top3 cm-franja3"' in v:
                 assert v.count('class="cm-fila ') == 3
                 orden.append("franja")
         elif tipo == "iframe" and "cm-cierra-menu" not in el.proto.srcdoc:
@@ -397,12 +397,12 @@ def test_inicio_pregunta_luego_mapa_luego_franja_de_tres_y_boton(app):
         elif tipo == "button" and el.label == "Ver la ruta de ayuda completa":
             orden.append("boton")
     assert orden == ["titulo", "mapa", "franja", "boton"], orden
-    # el alto del mapa sale de los tokens (cabe con el título en 1366×768), ya no del cálculo antiguo
+    # el alto del mapa sale de los tokens (generoso: se acepta scroll), ya no del cálculo antiguo
     assert "100vh - 128px" not in styles.CSS and "height:var(--mapa-alto) !important" in styles.CSS
     assert "100vh" in tk.LIENZO["mapa-alto"] and f"--mapa-alto:{tk.LIENZO['mapa-alto']};" in styles.CSS
     # en la franja, «cerca del umbral» y «empate técnico» son marcas discretas con su explicación en el tooltip
     h = _html(app)
-    franja = h[h.index('class="cm-top3 fina"'):]
+    franja = h[h.index('class="cm-top3 cm-franja3"'):]
     assert 'class="cm-mk"' in franja and styles.tag_html("umbral", "umbral", warn=True) in franja
 
 

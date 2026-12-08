@@ -199,3 +199,68 @@ def test_pagina_diseno_carga_sin_excepciones_y_muestra_tokens():
         assert nombre in h
     assert "PENDIENTE" in h and "sin riesgo" in h
     assert list(at._registered_pages.values())[-1]["url_pathname"] == "diseno"      # última en la navegación
+
+
+# ----------------------------------------------------------------------------- respiración (CLAUDE.md, regla 1)
+REM = 17                                                    # 1rem = 17 px (config.toml)
+
+
+def _px(valor: str) -> float:
+    v = valor.strip()
+    return float(v[:-3]) * REM if v.endswith("rem") else float(v[:-2])
+
+
+def test_respiracion_minimos_entre_bloques():
+    r = tk.RESPIRACION
+    assert _px(r["aire-cabecera"]) >= 40 and _px(r["aire-bloque"]) >= 40 and _px(r["aire-pie"]) >= 64
+    assert 24 <= _px(r["aire-grupo"]) <= 40 and _px(r["aire-columna"]) >= 24
+    assert 16 <= _px(r["aire-fila"]) <= 24 and 8 <= _px(r["aire-linea"]) <= 12
+    raiz, _ = _partes_css()
+    for k, v in r.items():
+        assert f"--{k}:{v};" in raiz
+
+
+# Bloques de página: sus márgenes verticales salen SIEMPRE de los tokens de respiración (o son 0).
+BLOQUES = (".stApp .cm-h1", ".stApp .cm-h2", ".stApp .cm-sep", ".cm-top3", ".cm-top3.cm-franja3", ".cm-kpis",
+           ".cm-tw", ".cm-footer", ".cm-ds-grid", ".st-key-cm_mapa", ".st-key-cm_siguiente", ".st-key-ini_cta",
+           ".st-key-ruta_linea", ".st-key-rec_cab", ".st-key-rec_ficha", '.stApp [data-testid="stExpander"]')
+
+
+TITULOS = {".stApp .cm-h1", ".stApp .cm-h2"}
+
+
+def _reglas(sel: str, css: str) -> list[str]:
+    return re.findall(r"(?:^|[}\n])" + re.escape(sel) + r"\{([^}]*)\}", css)
+
+
+def test_bloques_de_pagina_usan_los_tokens_de_respiracion():
+    _, resto = _partes_css()
+    for sel in BLOQUES:
+        reglas = _reglas(sel, resto)
+        assert reglas, sel
+        for cuerpo in reglas:
+            for prop, val in re.findall(r"(margin(?:-top|-bottom)?):([^;}]*)", cuerpo):
+                partes = val.replace("!important", "").split()
+                vert = partes if prop != "margin" else [partes[0], partes[2 if len(partes) > 2 else 0]]
+                if sel in TITULOS:                  # un título va pegado a SU contenido: solo cuenta el aire de arriba
+                    vert = [] if prop == "margin-bottom" else vert[:1]
+                for v in vert:
+                    assert v == "0" or "var(--aire-" in v, (sel, prop, val)
+
+
+def test_franja_de_inicio_respira_por_dentro():
+    _, resto = _partes_css()
+    fila = _reglas(".cm-franja3 .cm-fila", resto)[0]
+    assert "gap:var(--aire-linea)" in fila and "padding:var(--aire-fila) var(--aire-columna)" in fila
+
+
+def test_sin_compactacion_acotada_a_una_pagina():
+    _, resto = _partes_css()
+    assert ":has(.cm-" not in resto and "cm-inicio" not in resto
+    assert not re.search(r"\.stApp:has\([^)]*\)\s*\.(?:st-key|cm-)", resto)
+
+
+def test_altura_del_mapa_sale_de_token():
+    _, resto = _partes_css()
+    assert "height:var(--mapa-alto) !important" in resto and "100vh - 128px" not in resto
+    assert _px(re.search(r"clamp\((\d+px)", tk.LIENZO["mapa-alto"]).group(1)) >= 520
