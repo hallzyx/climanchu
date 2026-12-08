@@ -27,9 +27,6 @@ def render(d: cx.Datos) -> None:  # noqa: ARG001 - misma firma que las demás p�
            "conversando. Es de <b>solo lectura</b>: no cambia nada ni ve lo que escribes en Recursos.")
 
     url, origen = ag.url_mcp(_cabeceras(), os.environ)
-    md('<p class="cm-aviso" style="margin-top:var(--e3)"><b>Antes de empezar:</b> el servidor de agentes debe estar '
-       'desplegado junto a la app (<code>docker compose</code>, ver <code>docs/AGENTES.md</code>). Esta página no '
-       'comprueba la conexión.</p>')
     md('<h2 class="cm-h2">1. Copia la dirección del conector</h2>')
     if url:
         st.code(url, language=None, wrap_lines=True)

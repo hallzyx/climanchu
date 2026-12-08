@@ -302,7 +302,10 @@ def test_agentes_avisa_si_la_direccion_es_local_y_no_afirma_que_ya_funciona(app,
     ir(app, "agentes")
     h = _html(app)
     assert "localhost solo sirve para pruebas en tu equipo" in h
-    assert "el servidor de agentes debe estar desplegado" in h
+    assert "Antes de empezar" not in h and "el servidor de agentes debe estar desplegado" not in h
+    bajo = h.lower()                                                    # nunca afirma que el conector ya funciona
+    assert not any(f in bajo for f in ("ya funciona", "está activo", "esta activo", "está conectado",
+                                       "conectado correctamente", "conexión verificada", "conexión activa"))
     assert "botón de copiar del recuadro" not in h and "icono de copiar" in h
 
 
