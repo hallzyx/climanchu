@@ -1,0 +1,61 @@
+# Climanchu
+
+> Climanchu (Hackathon IA PUCP 2026) reduce la escala del pronóstico global GFS (≈27 km) a mapas de ≈3 km de temperatura, humedad y viento sobre la Cordillera Blanca (Áncash, Perú) con un modelo de IA (DirectGFSConvNeXtUNet exp08, 2 562 140 parámetros, 5 semillas). Reglas explícitas, no la IA, ordenan las comunidades por exposición prevista al frío y al viento para decidir a cuál llevar abrigo primero; la app estima cuántas frazadas faltan, genera un informe PDF y un servidor MCP de solo lectura con OAuth 2.1 expone lo mismo a agentes de IA. Documentación en español.
+
+Hechos clave:
+- Demo: https://climanchu.arroz.dev (modo Demostración: GFS real de julio de 2024; personas e inventario ficticios)
+- MCP: https://climanchu-mcp.arroz.dev/mcp (5 herramientas de solo lectura; login OAuth del dueño del despliegue)
+- Repositorio: https://github.com/hallzyx/climanchu
+- Métrica oficial: 1 − promedio(RMSE_var / RMSE_climatología) sobre RH, T, U, V
+- Modelo de la app (exp08): 0,4807 en validación interna. Ensamblado de 12 modelos (no usado en la app): 0,51466 en el tablero público de Kaggle (≈30 % del test)
+- Inferencia: ≈6 s para 48 horas en CPU de 4 hilos
+- Margen de error usado en la app: ±0,8 °C y ±5,4 km/h
+- Pruebas: python3 -m pytest -q (429 del producto + pruebas de documentación)
+- Licencia: sin licencia declarada aún
+
+## Documentos
+
+- [README.md](README.md): portada, hechos clave, evaluación en 5 minutos, arranque rápido, mapa del repositorio, limitaciones
+- [REPORTE_PRODUCTO.md](REPORTE_PRODUCTO.md): reporte para el jurado (modelo y métricas, usuario, propuesta de valor, flujo técnico, limitaciones, fuentes)
+- [docs/INDICE.md](docs/INDICE.md): mapa de la documentación
+- [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md): capas, flujo de datos, decisiones de diseño, despliegue, convenciones de grilla
+- [docs/MODELO.md](docs/MODELO.md): datos, arquitectura exp08, entrenamiento, métrica, resultados y límites
+- [docs/PRODUCTO.md](docs/PRODUCTO.md): usuario, páginas de la app, reglas de dominio (rojo/ámbar/verde/pendiente) y orden de prioridad
+- [docs/AGENTES.md](docs/AGENTES.md): servidor MCP, herramientas con ejemplos, OAuth 2.1, seguridad
+- [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md): Docker Compose (app + MCP), variables de entorno, enrutamiento con Traefik, problemas frecuentes
+- [docs/REPRODUCIBILIDAD.md](docs/REPRODUCIBILIDAD.md): qué se reproduce, cuaderno, pesos y verificación de cifras
+- [docs/PREGUNTAS_FRECUENTES.md](docs/PREGUNTAS_FRECUENTES.md): dudas de un evaluador
+
+## Código
+
+- [climanchu/domain/exposure.py](climanchu/domain/exposure.py): reglas de niveles, margen de error y orden de revisión
+- [climanchu/domain/recursos.py](climanchu/domain/recursos.py): requerimiento preliminar de abrigo y faltantes
+- [climanchu/model/exp08.py](climanchu/model/exp08.py): arquitectura del modelo
+- [climanchu/agent/tools.py](climanchu/agent/tools.py): herramientas MCP
+- [app/app.py](app/app.py): punto de entrada de la app Streamlit
+- [train/submission_notebook.ipynb](train/submission_notebook.ipynb): cuaderno reproducible de exp08
+
+## Arranque
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0
+pip install -r requirements.txt
+python3 -m pytest -q
+python3 -m climanchu.forecast --demo
+streamlit run app/app.py
+```
+
+## Limitaciones
+
+- Personas e inventario de la demo son ficticios; el pronóstico de la demo es real pero de julio de 2024.
+- Los umbrales (helada ≤ 0 °C, frío ≤ 4 °C, viento ≥ 25 km/h, sensación ≤ −5 °C con viento fuerte) son del equipo, no una norma oficial.
+- El modo En vivo no está validado con datos reales.
+- No predice lluvias ni huaicos; solo frío y viento. No reemplaza a SENAMHI ni a la evaluación EDAN.
+- El cuaderno reproduce solo exp08; el ensamblado de 12 modelos no es reproducible en un solo cuaderno.
+- Fuentes humanitarias de contexto por confirmar por el equipo (salvo 1 088 distritos en riesgo por heladas y friaje, D. S. N.º 009-2025-PCM).
+
+## Opcional
+
+- [docs/archivo/README.md](docs/archivo/README.md): material de proceso (capturas de diseño y pruebas, prueba de usabilidad simulada, guion del video)
+- [CLAUDE.md](CLAUDE.md): reglas de trabajo para asistentes de IA

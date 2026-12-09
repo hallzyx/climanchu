@@ -1,7 +1,7 @@
 # Prueba de usabilidad simulada · Climanchu
 
 Fecha: 7 dic 2026 · Escritorio 1366×768 (DPR 1) y móvil 390×844 · Chromium sin interfaz controlado con Playwright · Modo «Demostración» (GFS del reto, julio 2024).
-Capturas en `docs/capturas-prueba/`.
+Capturas en `docs/archivo/capturas-prueba/`.
 
 > Nota de arranque: el comando `python3 -m streamlit run app/app.py` **falla** en este entorno con `ImportError: cannot import name 'contexto' from partially initialized module 'app'` (el paquete `app` choca con el script `app/app.py`, porque `-m` ya mete la raíz en `sys.path` y entonces no se antepone). Con el binario `streamlit run app/app.py` (el que indica el README) arranca bien. La prueba se hizo así. Si alguien del jurado lo lanza con `python -m`, lo primero que ve es una traza de error.
 

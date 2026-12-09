@@ -2,13 +2,17 @@
 #   - climanchu      : la app (Streamlit), puerto interno 8501
 #   - climanchu-mcp  : el servidor para agentes (MCP + login OAuth propio), puerto interno 8765
 # Traefik enruta por la red `dokploy-network`: los servicios usan `expose` y NO publican puertos en el host.
-# Un SOLO dominio: la app en "/" (dominio creado en la pestaña "Domains" de Dokploy: climanchu -> 8501) y el MCP en
-# <dominio>/mcp, enrutado por las etiquetas de Traefik de climanchu-mcp (requiere CLIMANCHU_DOMAIN en el .env).
+# Enrutado (dos formas; la de PRODUCCIÓN es la primera, ver docs/DESPLIEGUE.md):
+#   1) Subdominio propio para el servidor de agentes: en la pestaña "Domains" de Dokploy, climanchu.<dominio> -> servicio
+#      climanchu :8501 y climanchu-mcp.<dominio> -> servicio climanchu-mcp :8765 (ambos con path "/"). Conector: <subdominio>/mcp.
+#   2) El mismo dominio: las etiquetas de Traefik de climanchu-mcp (más abajo) mandan /mcp, /oauth, /authorize, /token,
+#      /register, /revoke y /.well-known al servicio de agentes (requiere CLIMANCHU_DOMAIN en el .env).
 #
 # El servicio climanchu-mcp se niega a arrancar SIN autenticación configurada (falla cerrado) y la app NO depende de él:
 # si no lo configuras todavía, la app funciona igual. Variables del servicio de agentes (pestaña "Environment"; ver docs/AGENTES.md):
-#   CLIMANCHU_DOMAIN=climanchu.tu-dominio.com                 (obligatoria para las etiquetas; solo el host)
-#   CLIMANCHU_PUBLIC_URL=https://climanchu.tu-dominio.com     (obligatoria; el mismo dominio, sin /mcp ni barra final)
+#   CLIMANCHU_DOMAIN=climanchu.tu-dominio.com                 (solo para las etiquetas de la forma 2; solo el host)
+#   CLIMANCHU_PUBLIC_URL=https://climanchu-mcp.tu-dominio.com (obligatoria; la dirección pública del servidor de agentes,
+#                                                              sin /mcp ni barra final; con la forma 2 es el mismo dominio)
 #   TRAEFIK_ENTRYPOINT / TRAEFIK_CERTRESOLVER                 (opcionales; por defecto websecure / letsencrypt)
 #   CLIMANCHU_AUTH_PROVIDERS=dueno,apikey                     (obligatoria)
 #

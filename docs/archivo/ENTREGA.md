@@ -22,7 +22,7 @@ Estado según lo verificado hasta el 8 dic, mediodía. «Pendiente» = falta una
 - Alternativa para el jurado si el despliegue falla: `docker compose up` o `streamlit run app/app.py` (instrucciones en el README).
 
 ## 4. Video (máx. 5 min)
-- Guion y preparación: `docs/GUION_VIDEO.md`.
+- Guion y preparación: `docs/archivo/GUION_VIDEO.md`.
 - **Pendiente:** grabar, subir (enlace no listado o público) y comprobar el enlace en incógnito.
 
 ## 5. Formulario oficial de entregables
