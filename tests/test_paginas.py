@@ -538,3 +538,20 @@ def test_ruta_explica_por_que_este_orden(app):
 def test_inicio_rotula_el_momento_de_mayor_frio_y_viento(app):
     h = _html(app)
     assert "Peor hora" not in h and "Momento de mayor frío y viento" in h and rt.TIP_MOMENTO in h
+
+
+def test_url_mcp_el_entorno_manda_sobre_la_peticion():
+    """Si el MCP vive en otro subdominio que la app, lo configurado a propósito gana a la dirección de la petición."""
+    env = {"CLIMANCHU_PUBLIC_URL": "https://climanchu-mcp.ejemplo.org"}
+    h = {"Host": "climanchu.ejemplo.org", "X-Forwarded-Proto": "https"}
+    assert ag.url_mcp(h, env) == ("https://climanchu-mcp.ejemplo.org/mcp", "entorno")
+    assert ag.url_mcp(h, {"CLIMANCHU_PUBLIC_URL": ""})[1] == "peticion"          # sin configurar: se deduce de la petición
+    assert ag.url_mcp(h, None)[1] == "peticion"
+
+
+def test_compose_pasa_la_url_publica_a_la_app():
+    import re
+    from pathlib import Path
+    txt = (Path(__file__).resolve().parents[1] / "docker-compose.yml").read_text(encoding="utf-8")
+    app = txt.split("climanchu-mcp:")[0]                      # bloque del servicio `climanchu` (la app)
+    assert re.search(r"CLIMANCHU_PUBLIC_URL:\s*\$\{CLIMANCHU_PUBLIC_URL:-\}", app)

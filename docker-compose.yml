@@ -32,6 +32,9 @@ services:
       # Hilos de CPU de PyTorch; ajusta al número de núcleos del VPS asignados al contenedor.
       OMP_NUM_THREADS: "4"
       MKL_NUM_THREADS: "4"
+      # Solo para que la página «Conectar un agente» muestre la dirección pública del servidor de agentes
+      # (útil si el MCP vive en otro subdominio que la app). Vacía = se deduce de la petición.
+      CLIMANCHU_PUBLIC_URL: ${CLIMANCHU_PUBLIC_URL:-}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=4).read()==b'ok' else 1)"]
       interval: 30s

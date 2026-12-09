@@ -1,7 +1,7 @@
 """Página «Conectar un agente»: funciones puras (sin Streamlit) para armar la URL pública del conector MCP.
 
-El origen sale de la propia petición (cabeceras Host / X-Forwarded-*). Si no se puede, de la variable de entorno
-CLIMANCHU_PUBLIC_URL. Si tampoco existe, se devuelve None y la página explica que se configura en el despliegue.
+El origen sale de la variable de entorno CLIMANCHU_PUBLIC_URL si está configurada (así el MCP puede vivir en otro
+subdominio que la app); si no, de la propia petición (cabeceras Host / X-Forwarded-*). Si tampoco existe, se devuelve None y la página explica que se configura en el despliegue.
 Nunca se inventa un dominio. La UI no llama al servidor MCP.
 """
 from __future__ import annotations
@@ -67,12 +67,12 @@ def origen_desde_entorno(env) -> str | None:
 
 def url_mcp(headers=None, env=None) -> tuple[str | None, str]:
     """(URL del conector o None, de dónde salió: 'peticion' | 'entorno' | 'sin_configurar')."""
+    o = origen_desde_entorno(env)           # lo configurado a propósito manda (p. ej. el MCP en otro subdominio)
+    if o:
+        return o + "/mcp", "entorno"
     o = origen_desde_cabeceras(headers)
     if o:
         return o + "/mcp", "peticion"
-    o = origen_desde_entorno(env)
-    if o:
-        return o + "/mcp", "entorno"
     return None, "sin_configurar"
 
 
