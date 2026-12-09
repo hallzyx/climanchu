@@ -466,3 +466,75 @@ def test_ppt_y_diseno_existen_por_url_pero_no_salen_en_el_menu():
             (ocultas if "visibility" in kw and kw["visibility"].value == "hidden" else visibles).add(url)
     assert ocultas == {"ppt", "diseno"}
     assert {"inicio", "ruta", "recursos", "informe", "ayuda", "agentes"} <= visibles
+
+
+# ----------------------------------------------------------------------------- ¿por qué este orden?
+def _est_sinteticas():
+    """Estaciones con evaluaciones REALES del dominio (app/priorizacion.paso → exposure.ordenar) sobre series sintéticas."""
+    import numpy as np
+    from app import priorizacion as pz
+    H = 24
+    filas = {"Helada": (-2.0, 10.0), "Viento A": (2.0, 30.0), "Viento B": (2.0, 29.5), "Fresco": (3.9, 5.0),
+             "Templada": (10.0, 5.0), "Sin datos": (np.nan, np.nan)}
+    nombres = list(filas)
+    T = np.array([[t] * H for t, _ in filas.values()], dtype=float)
+    V = np.array([[v] * H for _, v in filas.values()], dtype=float)
+    paso = pz.paso(nombres, T, V, T, V, np.arange(H) % 24, 0, H)
+    prio = {"nombres": nombres, "real": {"24": [paso]}}
+    return {e["nombre"]: e for e in rt.estaciones(prio, [f"h{k}" for k in range(H)], 0, 24, "real")}
+
+
+def test_razon_puesto_cubre_cada_caso_con_datos_reales():
+    est = _est_sinteticas()
+    assert [e["nombre"] for e in sorted(est.values(), key=lambda e: e["pos"])] == [
+        "Helada", "Viento A", "Viento B", "Fresco", "Sin datos", "Templada"]
+    assert est["Helada"]["razon"] == "Es la primera porque es ROJO: helada de −2,0 °C (≤ 0 °C)."
+    assert est["Viento A"]["razon"] == "Va después de Helada porque su nivel es menor (ámbar frente a rojo)."
+    assert est["Viento A"]["empate"] and est["Viento B"]["razon"].startswith("Empate técnico con Viento A:")
+    assert "no es concluyente" in est["Viento B"]["razon"]
+    assert est["Fresco"]["razon"] == "Mismo nivel que Viento B (ámbar), pero con menos frío y viento a la vez."
+    assert est["Sin datos"]["razon"].startswith("Sin datos de pronóstico completos: se revisa antes que las verdes")
+    assert "sin riesgo" not in est["Sin datos"]["razon"]
+    assert est["Templada"]["razon"].startswith("Va después de Sin datos porque las verdes van al final")
+    # la función pura, directamente: primero ámbar (sin rojas) y nivel distinto
+    a = dict(est["Viento A"])
+    assert rt.razon_puesto(None, a).startswith("Es la primera porque es ÁMBAR: frío de 2,0")
+    assert rt.razon_puesto(est["Fresco"], est["Templada"]) == (
+        "Va después de Fresco porque su nivel es menor (verde frente a ámbar).")
+    for e in est.values():                                          # corto: ≤ 2 líneas de ~90 caracteres
+        assert len(e["razon"]) <= 180
+
+
+def test_umbrales_mostrados_salen_del_dominio():
+    from climanchu.domain import exposure as ex
+    from app.paginas import ruta_ayuda as ra
+    assert rt.UMBRALES == {"helada": ex.HELADA_C, "frio": ex.FRIO_ALERTA_C, "sens": ex.SENSACION_CRITICA_C,
+                           "viento": ex.VIENTO_FUERTE_KMH, "sigma_t": ex.SIGMA_T_C, "sigma_v": ex.SIGMA_VIENTO_KMH}
+    txt = (ra.por_que_html() + ra.umbrales_html()).replace(" ", " ")
+    for v in (ex.HELADA_C, ex.FRIO_ALERTA_C, ex.SENSACION_CRITICA_C, ex.VIENTO_FUERTE_KMH, ex.SIGMA_T_C,
+              ex.SIGMA_VIENTO_KMH):
+        assert rt.num(v, None) in txt
+    assert f"±{rt.num(ex.SIGMA_T_C, None)} °C y ±{rt.num(ex.SIGMA_VIENTO_KMH, None)} km/h" in txt
+
+
+def test_ruta_explica_por_que_este_orden(app):
+    ir(app, "ruta")
+    assert not app.exception
+    h = _html(app)
+    assert "¿Por qué este orden?" in h and "Primero, el nivel." in h
+    assert "índice de exposición" in h and "más frío" in h and "empate técnico" in h
+    assert "no de la IA" in h and "no oficiales" in h
+    assert any(e.label == "Ver los umbrales exactos" for e in app.expander)
+    assert "La peor hora" not in h and "Peor hora" not in h
+    assert "Momento de mayor frío y viento" in h and rt.TIP_MOMENTO in h
+    assert h.count("Por qué en este puesto:") == 6
+    assert h.index("¿Por qué este orden?") < h.index("Por qué en este puesto:")    # antes de la línea de estaciones
+    app.button(key="ruta_ver_1").click().run()
+    h = _html(app)
+    assert not app.exception and "Momento de mayor frío y viento" in h and "Margen de error del modelo" in h
+    assert "Va después de" in h
+
+
+def test_inicio_rotula_el_momento_de_mayor_frio_y_viento(app):
+    h = _html(app)
+    assert "Peor hora" not in h and "Momento de mayor frío y viento" in h and rt.TIP_MOMENTO in h

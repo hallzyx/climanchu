@@ -15,13 +15,69 @@ from .. import styles, tiempo
 from . import PAGINAS, esc, md, titulo
 
 
-def _dato(lbl: str, val: str | None, na: str = "sin dato") -> str:
+def _dato(lbl: str, val: str | None, na: str = "sin dato", tip: str = "") -> str:
     v = f'<span class="na">{esc(na)}</span>' if val in (None, "") else esc(val)
-    return f"<div><b>{esc(lbl)}</b>{v}</div>"
+    etq = (f'<span class="cm-def" title="{esc(tip)}">{esc(lbl)}</span>' if tip else esc(lbl))
+    return f"<div><b>{etq}</b>{v}</div>"
+
+
+def _momento(e: dict) -> str:
+    return _dato(f"{rt.ROTULO_MOMENTO} (Lima)", f'{e["peor"]}{" (noche)" if e["noche"] else ""}' if e["peor"] else None,
+                 tip=rt.TIP_MOMENTO)
+
+
+def _razon_html(e: dict) -> str:
+    return f'<p class="cm-razon"><b>Por qué en este puesto:</b> {esc(e.get("razon", ""))}</p>' if e.get("razon") else ""
+
+
+def por_que_html() -> str:
+    """«¿Por qué este orden?»: las tres reglas del dominio en lenguaje de calle, con los umbrales importados."""
+    u = rt.UMBRALES
+    n = rt.num
+    return ('<section class="cm-porque" aria-labelledby="cm-porque-h">'
+            '<h2 class="cm-h2" id="cm-porque-h">¿Por qué este orden?</h2>'
+            '<p class="cm-p">El orden sale de <b>tres reglas simples</b> aplicadas al pronóstico, <b>no de la IA</b>: '
+            'la IA solo afina el pronóstico a 3 km. Son criterios del equipo, no oficiales.</p>'
+            '<ol class="cm-pasos">'
+            f'<li><span><b>Primero, el nivel.</b> Rojo si se prevé helada ({n(u["helada"], None)} °C o menos) o '
+            f'sensación térmica de {n(u["sens"], None)} °C o menos con viento de {n(u["viento"], None)} km/h o más; '
+            f'ámbar si la temperatura baja a {n(u["frio"], None)} °C o menos o el viento llega a '
+            f'{n(u["viento"], None)} km/h; verde si no. Van primero las rojas, luego las ámbar, al final las verdes.'
+            '</span></li>'
+            '<li><span><b>Mismo nivel: va antes la que tiene más frío y viento a la vez.</b> Lo medimos con un índice '
+            'de exposición que sube cuanto más frío hace y más fuerte sopla el viento.</span></li>'
+            '<li><span><b>Si la diferencia es menor que el error del modelo</b> '
+            f'(±{n(u["sigma_t"], None)} °C y ±{n(u["sigma_v"], None)} km/h), lo marcamos como <b>empate técnico</b>: '
+            'el orden entre esas dos no es concluyente.</span></li></ol></section>')
+
+
+def umbrales_html() -> str:
+    """Tabla corta de umbrales exactos (constantes del dominio) y la aclaración del momento de mayor exposición."""
+    u = rt.UMBRALES
+    n = rt.num
+    filas = [
+        ("rojo", 0, f"Helada: temperatura ≤ {n(u['helada'], None)} °C. O sensación térmica ≤ {n(u['sens'], None)} °C "
+                    f"con viento ≥ {n(u['viento'], None)} km/h.", "Revisar primero."),
+        ("ambar", 1, f"Temperatura ≤ {n(u['frio'], None)} °C o viento ≥ {n(u['viento'], None)} km/h.",
+         "Revisar después de las rojas."),
+        ("pend", 3, "Faltan horas de pronóstico para evaluar.",
+         "Verificar antes que las verdes. Nunca significa «sin riesgo»."),
+        ("verde", 2, "Ninguna de las anteriores.", "Revisar al final. No es una garantía."),
+    ]
+    cuerpo = "".join(
+        f'<tr><th>{styles.nivel_html(c, rt.NIVEL_TXT[k][1], rt.NIVEL_TXT[k][0])}</th><td>{esc(cond)}</td>'
+        f'<td>{esc(hacer)}</td></tr>' for c, k, cond, hacer in filas)
+    return ('<p class="cm-p">Se mira el peor momento de cada comunidad dentro del tramo evaluado.</p>'
+            '<div class="cm-tw"><table class="cm-t"><thead><tr><th>Nivel</th><th>Condición</th><th>Qué hacer</th>'
+            f'</tr></thead><tbody>{cuerpo}</tbody></table></div>'
+            f'<p class="cm-p"><b>{esc(rt.ROTULO_MOMENTO)}:</b> te dice cuándo llegar; no cambia el orden. Por eso una '
+            'comunidad en rojo con su momento a las 06:00 va antes que una en ámbar con el suyo a las 05:00.</p>'
+            f'<p class="cm-small">Helada a {n(u["helada"], None)} °C o menos es la definición meteorológica habitual; '
+            'los demás umbrales son criterios del equipo, no oficiales. Climanchu apoya la decisión: no reemplaza '
+            'a SENAMHI ni a la evaluación en campo (EDAN).</p>')
 
 
 def estacion_html(e: dict) -> str:
-    peor = f'{e["peor"]}{" (noche)" if e["noche"] else ""}' if e["peor"] else None
     marcas = []
     if e["incierta"]:
         marcas.append(styles.tag_html("Cerca del umbral", "umbral", warn=True))
@@ -32,8 +88,9 @@ def estacion_html(e: dict) -> str:
             f'<div class="cm-est-body"><div class="cm-est-h"><span class="cm-name">{e["pos"]}. {esc(e["nombre"])}</span>'
             f'{styles.nivel_html(e["clase"], e["sym"], e["nivel"], e["desc"])}</div>'
             f'<div class="cm-why">{esc(e["motivo_corto"])}</div>'
+            + _razon_html(e)
             + (f'<div class="cm-tags">{"".join(marcas)}</div>' if marcas else "")
-            + f'<div class="cm-est-dl">{_dato("Peor hora (Lima)", peor)}'
+            + f'<div class="cm-est-dl">{_momento(e)}'
             f'<div><b>Abrigo requerido (preliminar)</b>{abrigo}</div></div></div></div>')
 
 
@@ -51,12 +108,12 @@ def _fmt(x, u: str) -> str | None:
 def detalle(e: dict, sigma: dict) -> None:
     md(f'<div class="cm-est-h"><span class="cm-name">{e["pos"]}. {esc(e["nombre"])}</span>'
        f'{styles.nivel_html(e["clase"], e["sym"], e["nivel"], e["desc"])}</div>'
-       f'<p class="cm-why">{esc(e["motivo"])}</p>')
-    peor = f'{e["peor"]}{" (noche)" if e["noche"] else ""}' if e["peor"] else None
+       + _razon_html(e)
+       + f'<p class="cm-why">{esc(e["motivo"])}</p>')
     tmin = _fmt(e["tmin"], "°C")
     vmax = _fmt(e["vmax"], "km/h")
     md('<div class="cm-est-dl">'
-       + _dato("Peor hora (Lima)", peor)
+       + _momento(e)
        + _dato("Temperatura mínima", f'{tmin} · {e["tmin_h"]}' if tmin and e["tmin_h"] else tmin)
        + _dato("Sensación térmica mínima", _fmt(e["sens"], "°C"))
        + _dato("Viento máximo", f'{vmax} · {e["vmax_h"]}' if vmax and e["vmax_h"] else vmax)
@@ -128,6 +185,10 @@ def render(d: cx.Datos) -> None:
         md(tarjeta_abrigo_html(calc, est, f"Próximas {largo} horas, desde {esc(tiempo.desde_texto(d.ctx_informe['times'][h], d.fuente == 'demo'))} (hora de Lima)<br>"
                                           f"<span style='font-weight:var(--w-normal);font-size:.98rem;color:var(--faint)'>"
                                           f"{esc(rt.frase_conteo_natural(est))}</span>"))
+        with st.container(key="ruta_porque"):
+            md(por_que_html())
+            with st.expander("Ver los umbrales exactos", expanded=False, icon=styles.ic("umbral")):
+                md(umbrales_html())
     with st.expander("Cambiar la ventana evaluada (cambia el orden)", expanded=False, icon=styles.ic("hora")):
         md(f'<p class="cm-small">{esc(styles.GLOSARIO["ventana"])}</p>')
         cx.controles_ventana(d)

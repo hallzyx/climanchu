@@ -14,7 +14,8 @@ from . import enlace, esc, md, titulo
 
 def fila_html(e: dict) -> str:
     """Una de las tres primeras en la franja de Inicio: puesto + nombre (con las marcas discretas «umbral» /
-    «empate» y su explicación en el tooltip), nivel (color + símbolo + texto), motivo (hasta 2 líneas) y peor hora.
+    «empate» y su explicación en el tooltip), nivel (color + símbolo + texto), motivo (hasta 2 líneas) y momento de mayor frío y viento
+    (cuándo llegar; no decide el orden).
     El detalle completo («cerca del umbral: confirmar en campo», «empate técnico») vive en Ruta."""
     peor = f'{esc(e["peor"])}{" (noche)" if e["noche"] else ""}' if e["peor"] else "sin dato"
     marcas = ""
@@ -28,7 +29,8 @@ def fila_html(e: dict) -> str:
             + (f'<div class="cm-mk">{marcas}</div>' if marcas else "") + '</div>'
             f'<div class="cm-nv">{styles.nivel_html(e["clase"], e["sym"], e["nivel"], e["desc"])}</div>'
             f'<div class="cm-why" title="{esc(e["motivo_corto"])}">{esc(e["motivo_corto"])}</div>'
-            f'<div class="cm-meta">Peor hora: <b>{peor}</b></div></div>')
+            f'<div class="cm-meta"><span class="cm-def" title="{esc(rt.TIP_MOMENTO)}">{esc(rt.ROTULO_MOMENTO)}</span>: '
+            f'<b>{peor}</b></div></div>')
 
 
 def render(d: cx.Datos) -> None:

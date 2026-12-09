@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 
+from climanchu.domain import exposure as ex
 from climanchu.domain import recursos as rc
 
 from . import recursos_ui as ui
@@ -111,9 +112,78 @@ def estaciones(prio: dict | None, lima: list[str], h: int = 0, largo: int = 24, 
             "vmax": m.get("vm"), "vmax_h": _hora(lima, m.get("vmh")), "incierta": bool(m.get("inc")),
             "avisos": list(m.get("av") or []), "empate": bool(empates[k]) if k < len(empates) else False,
             "cambio": es_num((cambios[i] or {}).get("tx", "")) if i < len(cambios) else "",
-            "abrigo": abrigo, "abrigo_pend": pend, "req": r, "error": err,
+            "abrigo": abrigo, "abrigo_pend": pend, "req": r, "error": err, "ix": m.get("ix"),
         })
+    for k, e in enumerate(out):
+        e["razon"] = razon_puesto(out[k - 1] if k else None, e, out[k + 1] if k + 1 < len(out) else None)
     return out
+
+
+# ----------------------------------------------------------------------------- por qué este orden
+# Umbrales y márgenes: se importan del dominio (no se copian) para que lo que se explica sea lo que se aplica.
+UMBRALES = {"helada": ex.HELADA_C, "frio": ex.FRIO_ALERTA_C, "sens": ex.SENSACION_CRITICA_C,
+            "viento": ex.VIENTO_FUERTE_KMH, "sigma_t": ex.SIGMA_T_C, "sigma_v": ex.SIGMA_VIENTO_KMH}
+NIVEL_LLANO = {0: "rojo", 1: "ámbar", 2: "verde", 3: "sin datos de pronóstico"}
+TIP_MOMENTO = "Es cuándo llegar: no cambia el orden."
+ROTULO_MOMENTO = "Momento de mayor frío y viento"
+
+
+def num(x: float, dec: int | None = 1) -> str:
+    """Cifra en español: coma decimal y signo menos tipográfico (-0.1 -> '−0,1'; 28.4 con dec=0 -> '28';
+    dec=None: sin ceros de relleno, para umbrales: -5.0 -> '−5', 0.8 -> '0,8')."""
+    return es_num(f"{x:g}") if dec is None else es_num(f"{x:.{dec}f}")
+
+
+def razon_nivel_llana(e: dict) -> str:
+    """Qué cifra decide el nivel de una estación, en palabras: 'helada de −0,1 °C (≤ 0 °C)'.
+
+    Misma regla que `exposure._nivel_hora` (solo se describe, no se recalcula el nivel). '' si falta el dato."""
+    t, v, s = e.get("tmin"), e.get("vmax"), e.get("sens")
+    u = UMBRALES
+    if e["nv"] == 3 or t is None or v is None:
+        return ""
+    if e["nv"] == 0:
+        if t <= u["helada"]:
+            return f"helada de {num(t)} °C (≤ {num(u['helada'], None)} °C)"
+        return (f"sensación térmica de {num(s)} °C (≤ {num(u['sens'], None)} °C) con viento de {num(v, 0)} km/h "
+                f"(≥ {num(u['viento'], None)} km/h)")
+    if e["nv"] == 1:
+        partes = []
+        if t <= u["frio"]:
+            partes.append(f"frío de {num(t)} °C (≤ {num(u['frio'], None)} °C)")
+        if v >= u["viento"]:
+            partes.append(f"viento de {num(v, 0)} km/h (≥ {num(u['viento'], None)} km/h)")
+        return " y ".join(partes)
+    return "sin helada, frío ni viento fuerte previstos"
+
+
+def razon_puesto(anterior: dict | None, actual: dict, siguiente: dict | None = None) -> str:
+    """«Por qué en este puesto», en una o dos líneas, con los datos de la estación y la anterior.
+
+    Describe el orden que ya decidió `exposure.ordenar` (nivel → índice de exposición → nombre; empate técnico si
+    los índices difieren menos que el error del modelo). `siguiente` no cambia el texto: el empate con la
+    siguiente se marca en su propia estación. No reordena nada.
+    """
+    del siguiente
+    if actual["nv"] == 3:
+        return "Sin datos de pronóstico completos: se revisa antes que las verdes, pero hay que verificarla."
+    nivel = NIVEL_LLANO[actual["nv"]]
+    if anterior is None:
+        rz = razon_nivel_llana(actual)
+        return f"Es la primera porque es {nivel.upper()}" + (f": {rz}." if rz else ".")
+    previa = anterior["nombre"]
+    if anterior.get("empate"):
+        return (f"Empate técnico con {previa}: la diferencia es menor que el error del modelo, así que el orden "
+                "entre ambas no es concluyente.")
+    if anterior["nv"] != actual["nv"]:
+        if anterior["nv"] == 3 and actual["nv"] == 2:
+            return (f"Va después de {previa} porque las verdes van al final; {previa} no tiene datos de pronóstico "
+                    "y se revisa antes.")
+        if anterior["nv"] == 3:
+            return (f"Se revisa a la par que {previa} (sin datos de pronóstico); va después porque su exposición "
+                    "prevista es igual o menor.")
+        return f"Va después de {previa} porque su nivel es menor ({nivel} frente a {NIVEL_LLANO[anterior['nv']]})."
+    return f"Mismo nivel que {previa} ({nivel}), pero con menos frío y viento a la vez."
 
 
 def conteo_niveles(est: list[dict]) -> dict:

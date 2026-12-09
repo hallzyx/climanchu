@@ -261,6 +261,11 @@ iframe[title="st.iframe"],[data-testid="stIFrame"],.stIFrame iframe,[data-testid
 .stElementContainer:has(iframe[srcdoc*="cm-cierra-menu"]){display:none !important}
 /* ---------- ruta: rombos (estaciones) unidos por una línea que solo indica ORDEN ---------- */
 .st-key-ruta_linea{gap:0 !important;margin-top:var(--aire-grupo)}
+/* «¿Por qué este orden?» (Ruta): bloque propio con aire de bloque; la razón de cada estación, en su propia línea */
+.st-key-ruta_porque{margin:var(--aire-bloque) 0 var(--aire-grupo) 0}
+.cm-porque .cm-pasos{margin-top:var(--aire-linea)}
+.cm-razon{font-size:var(--t-m);line-height:1.55;color:var(--muted);max-width:60ch;margin:var(--aire-linea) 0}
+.cm-razon b{color:var(--text);font-weight:var(--w-fuerte)}
 [class*="st-key-ruta_est_"]{position:relative;padding:0 0 var(--e5) 0}
 [class*="st-key-ruta_est_"]::before{content:"";position:absolute;left:24px;top:0;bottom:0;width:var(--b4);background:var(--line2)}
 .st-key-ruta_est_ini::before{top:24px}
