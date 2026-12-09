@@ -6,7 +6,8 @@ contenido (slides y notas del orador) vive en app/presentacion.py.
 - `/ppt?slide=2` abre la slide 2; al cambiar de slide la dirección se actualiza (sin recargar).
 - Atajos (app/styles.py: PPT_VISOR_JS): ← → AvPág RePág espacio, Inicio/Fin, F pantalla completa real del
   navegador (Fullscreen API), N notas del orador, Esc sale. Clic en el tercio izquierdo/derecho retrocede/avanza.
-  Los controles aparecen al mover el ratón y se esconden solos a los 2,5 s.
+  La barra de controles está oculta siempre: solo Ctrl + . (o Ctrl + ,) la muestra y la vuelve a ocultar; el ratón
+  nunca la muestra. En táctil sin teclado: toque largo en la esquina inferior derecha.
 - `/ppt?grabar=1`: modo limpio para grabar: sin controles visibles y sin notas (las teclas siguen funcionando).
 - `/ppt?notas=1`: «Notas y guion»: las notas de todas las slides y la descarga (.md), con la app alrededor.
 """
@@ -92,7 +93,8 @@ def _nota_html(i: int, activa: bool) -> str:
     s, n = pr.SLIDES[i - 1], len(pr.SLIDES)
     return (f'<div class="cm-ppt-nota{" activa" if activa else ""}" data-slide="{i}">'
             f'<p class="cm-ppt-nota-cab">Notas · slide {i} de {n} · ≈ {s.segundos} s</p>'
-            f'<p class="cm-notas">{esc(s.notas)}</p></div>')
+            f'<p class="cm-notas">{esc(s.notas)}</p>'
+            f'<p class="cm-ppt-pista">{esc(styles.PPT_ATAJO_TEXTO)}.</p></div>')
 
 
 def _boton(accion: str, icono: str, etiqueta: str, texto: str = "", extra: str = "") -> str:
@@ -131,7 +133,8 @@ def visor_html(i: int, grabar: bool = False) -> str:
     notas = "".join(_nota_html(k, k == i) for k in range(1, n + 1))
     return (f'<div class="cm-ppt" id="cm-ppt" data-i="{i}" data-n="{n}">'
             f'<div class="cm-ppt-lienzo">{slides}</div>{zonas}'
-            f'<aside class="cm-ppt-notas" id="cm-ppt-notas" aria-label="Notas del orador">{notas}</aside>'
+            f'<aside class="cm-ppt-notas" id="cm-ppt-notas" aria-label="Notas del orador">{notas}'
+            f'</aside>'
             f'{controles}</div>')
 
 
@@ -141,7 +144,7 @@ def _render_notas() -> None:
     titulo("Notas y guion",
            f"{n} slides para abrir el video (≈ {pr.total_segundos()} s). Las notas se leen tal cual. "
            f'<a href="?slide=1" target="_self">Presentar a pantalla completa</a> (F: pantalla completa, '
-           "N: notas, flechas: cambiar de slide).")
+           f"N: notas, flechas: cambiar de slide; {esc(styles.PPT_ATAJO_TEXTO)}).")
     st.download_button("Descargar todas las notas (.md)", pr.notas_texto(), file_name="climanchu-notas-orador.md",
                        mime="text/markdown", icon=styles.ic("descargar"), key="ppt_descargar")
     for i, s in enumerate(pr.SLIDES, 1):

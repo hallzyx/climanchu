@@ -380,7 +380,7 @@ abbr[title],[title].cm-def{text-decoration:underline dotted;text-underline-offse
    Streamlit incluida); app/app.py ya no dibuja barra, fuente ni pie, y oculta la navegación. ---------- */
 .cm-ppt{position:fixed;inset:0;z-index:var(--z-lienzo);background:var(--bg);overflow:auto;display:grid;place-items:center;
   cursor:none}
-.cm-ppt.activo,.cm-ppt.con-notas{cursor:auto}
+.cm-ppt.con-controles,.cm-ppt.con-notas{cursor:auto}
 .cm-ppt-lienzo{container-type:inline-size;width:min(100vw,calc(100vh * 16 / 9));width:min(100vw,calc(100dvh * 16 / 9))}
 .cm-ppt .cm-slide{display:none;width:100%%;border:0;border-radius:0;background:var(--bg)}
 .cm-ppt .cm-slide.activa{display:flex}
@@ -424,13 +424,15 @@ abbr[title],[title].cm-def{text-decoration:underline dotted;text-underline-offse
   margin:0;cursor:inherit;-webkit-tap-highlight-color:transparent}
 .cm-ppt-zona.ant{left:0}.cm-ppt-zona.sig{right:0}
 .cm-ppt-zona:focus{outline:none}
-/* controles: aparecen al mover el ratón y se esconden solos (PPT_VISOR_JS); nunca en modo grabación */
+/* controles: ocultos SIEMPRE; solo Ctrl + . (o Ctrl + ,) los muestra y los vuelve a ocultar (PPT_VISOR_JS). El ratón
+   nunca los muestra. Ocultos no dejan nada: ni sombra, ni foco, ni clics. Nunca en modo grabación. */
 .cm-ppt-ctl{position:fixed;left:50%%;bottom:var(--e4);transform:translate(-50%%,var(--e1));z-index:var(--z-banda);
   display:flex;align-items:center;gap:var(--e1);padding:var(--e1) var(--e2);max-width:calc(100vw - 2 * var(--e3));
   background:color-mix(in srgb,var(--s1) 94%%,transparent);border:var(--b1) solid var(--line);border-radius:var(--full);
-  box-shadow:var(--s-pop);opacity:0;visibility:hidden;
+  box-shadow:var(--s-pop);opacity:0;visibility:hidden;pointer-events:none;
   transition:opacity var(--d-media) ease,transform var(--d-media) ease,visibility 0s linear var(--d-media)}
-.cm-ppt.activo .cm-ppt-ctl,.cm-ppt-ctl:focus-within{opacity:1;visibility:visible;transform:translate(-50%%,0);transition-delay:0s}
+.cm-ppt.con-controles .cm-ppt-ctl{opacity:1;visibility:visible;pointer-events:auto;transform:translate(-50%%,0);transition-delay:0s}
+.cm-ppt.grabando .cm-ppt-ctl{display:none}
 .stApp .cm-ppt-btn{display:inline-flex;align-items:center;gap:var(--i-gap);min-height:var(--min-tactil);min-width:var(--min-tactil);
   justify-content:center;padding:0 var(--e2);border:0;border-radius:var(--full);background:transparent;color:var(--text) !important;
   font:inherit;font-size:var(--t-m);font-weight:var(--w-medio);text-decoration:none !important;white-space:nowrap;cursor:pointer}
@@ -457,6 +459,7 @@ abbr[title],[title].cm-def{text-decoration:underline dotted;text-underline-offse
 .stApp p.cm-ppt-nota-cab{font-size:var(--t-s) !important;font-weight:var(--w-fuerte);letter-spacing:.06em;text-transform:uppercase;
   color:var(--naranja-t);margin:0 0 var(--e2) 0}
 .cm-ppt-nota .cm-notas{margin:0}
+.stApp p.cm-ppt-pista{font-size:var(--t-s) !important;color:var(--faint);margin:var(--e3) 0 0 0}
 .stApp p.cm-notas{font-size:var(--sl-notas) !important;line-height:var(--lh-texto);color:var(--text);max-width:var(--lectura);margin:0 0 var(--e3) 0}
 .st-key-ppt_descargar{margin-top:var(--aire-grupo)}
 [class*="st-key-ppt_notas_"]{margin-top:var(--aire-bloque);padding-top:var(--aire-grupo);border-top:var(--b1) solid var(--line);gap:var(--aire-grupo) !important}
@@ -466,11 +469,11 @@ abbr[title],[title].cm-def{text-decoration:underline dotted;text-underline-offse
   .cm-ppt-lienzo{width:100vw}
   .cm-ppt .cm-slide{aspect-ratio:auto;min-height:100dvh;padding-bottom:calc(var(--min-tactil) + var(--e6))}
   .cm-ppt-zona{display:none}
-  .cm-ppt-ctl{opacity:1;visibility:visible;transform:translate(-50%%,0);gap:0;padding:var(--e0)}
+  .cm-ppt-ctl{gap:0;padding:var(--e0)}
   .cm-ppt-ctl .cm-ppt-btn span:not(.cm-ic),.cm-ppt-ctl a.cm-ppt-btn:first-child~.cm-ppt-sep{display:none}
   .cm-ppt-notas{padding-left:var(--e3);padding-right:var(--e3)}}
-@media (pointer:coarse){.cm-ppt-zona{display:none}}   /* en pantallas táctiles: tocar para ver los controles; el dedo desplaza */
-.cm-ppt.grabando,.cm-ppt.grabando.activo{cursor:none}
+@media (pointer:coarse){.cm-ppt-zona{display:none}}   /* táctil: el dedo desplaza; toque largo abajo a la derecha = controles */
+.cm-ppt.grabando,.cm-ppt.grabando.con-notas{cursor:none}
 @media (prefers-reduced-motion:reduce){.cm-ppt-ctl,.cm-ppt-notas{transition:none}}
 .stElementContainer:has(iframe[srcdoc*="cm-ppt-visor"]){display:none !important}
 </style>
@@ -591,13 +594,24 @@ def explica_svg() -> str:
 # Visor de /ppt (app/paginas/presentacion.py): se instala UNA vez en el documento principal (no en el iframe), así las
 # teclas y el clic son gestos del documento principal y la Fullscreen API real funciona (F / botón; Esc sale).
 # Teclas: → AvPág espacio = siguiente; ← RePág Mayús+espacio = anterior; Inicio/Fin; F pantalla completa; N notas;
-# Esc cierra las notas. La slide se cambia sin recargar y la dirección refleja ?slide=N. Los controles aparecen al
-# mover el ratón y se esconden a los 2,5 s; el teclado no los muestra (para grabar). Ignora las teclas en un campo.
-PPT_OCULTAR_MS = 2500
+# Esc: 1) cierra el cajón de notas, 2) si no, oculta la barra (la pantalla completa la cierra antes el navegador).
+# La slide se cambia sin recargar y la dirección refleja ?slide=N. Ignora las teclas al escribir en un campo.
+# Barra de controles: oculta siempre; solo la muestra y la oculta el atajo PPT_ATAJO_CONTROLES (Ctrl + . o Ctrl + ,; sin
+# Alt, que en teclados en español es AltGr). El ratón NUNCA la muestra (para grabar). En táctil sin teclado: un toque
+# largo (≥ PPT_TOQUE_LARGO_MS) en la esquina inferior derecha. Con ?grabar=1 no se muestra jamás.
+PPT_ATAJO_CONTROLES = "Ctrl + ."
+PPT_ATAJO_TEXTO = f"{PPT_ATAJO_CONTROLES} muestra u oculta los controles"
+PPT_TOQUE_LARGO_MS = 600
 PPT_VISOR_NUCLEO = """(function () {
   if (window.__cmPpt) return;
-  var OCULTAR_MS = %d, reloj = null;
+  var TOQUE_LARGO_MS = %d, toque = null;
+  /* Ctrl + . (o Ctrl + ,): muestra/oculta la barra. Sin Alt (AltGr) ni Mayús; vale por tecla o por posición. */
+  function atajoControles(e) {
+    if (!e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) return false;
+    return e.key === '.' || e.key === ',' || e.code === 'Period' || e.code === 'Comma';
+  }
   function tecla(e) {
+    if (atajoControles(e)) return 'controles';
     if (e.altKey || e.ctrlKey || e.metaKey) return null;
     var k = e.key;
     if (k === 'ArrowRight' || k === 'PageDown' || (k === ' ' && !e.shiftKey)) return 'sig';
@@ -635,20 +649,27 @@ PPT_VISOR_NUCLEO = """(function () {
     if (document.fullscreenElement) { if (document.exitFullscreen) document.exitFullscreen(); }
     else if (de.requestFullscreen) { var p = de.requestFullscreen({navigationUI: 'hide'}); if (p && p.catch) p.catch(function () {}); }
   }
+  function controles(v, ver) {
+    if (v.classList.contains('grabando') || !v.querySelector('.cm-ppt-ctl')) return false;   /* modo limpio */
+    if (ver === undefined) ver = !v.classList.contains('con-controles');
+    v.classList.toggle('con-controles', ver);
+    var c = v.querySelector('.cm-ppt-ctl');
+    if (!ver && c.contains(document.activeElement)) document.activeElement.blur();          /* sin foco oculto */
+    return true;
+  }
   function accion(v, a) {
     var i = +v.dataset.i;
     if (a === 'sig') ir(v, i + 1); else if (a === 'ant') ir(v, i - 1);
     else if (a === 'ini') ir(v, 1); else if (a === 'fin') ir(v, +v.dataset.n);
     else if (a === 'full') full(); else if (a === 'notas') notas(v);
-    else if (a === 'esc') { if (v.classList.contains('con-notas')) notas(v, false); else return false; }
+    else if (a === 'controles') { controles(v); return true; }
+    else if (a === 'esc') {
+      if (v.classList.contains('con-notas')) notas(v, false);
+      else if (v.classList.contains('con-controles')) controles(v, false);
+      else return false;
+    }
     else return false;
     return true;
-  }
-  function mostrar(v) {
-    v.classList.add('activo');
-    clearTimeout(reloj);
-    reloj = setTimeout(function () { var w = visor(); if (w && !w.contains(document.activeElement)) w.classList.remove('activo');
-      else if (w) { reloj = setTimeout(function () { w.classList.remove('activo'); }, OCULTAR_MS); } }, OCULTAR_MS);
   }
   document.addEventListener('keydown', function (e) {
     var v = visor(); if (!v) return;
@@ -664,9 +685,16 @@ PPT_VISOR_NUCLEO = """(function () {
     e.preventDefault(); accion(v, b.dataset.ppt);
     if (b.classList.contains('cm-ppt-zona')) b.blur();
   });
-  ['mousemove', 'pointerdown', 'touchstart'].forEach(function (ev) {
-    document.addEventListener(ev, function () { var v = visor(); if (v) mostrar(v); }, {passive: true});
-  });
+  /* Táctil sin teclado: toque largo en la esquina inferior derecha (solo eventos touch; el ratón nunca la muestra). */
+  function soltar() { clearTimeout(toque); toque = null; }
+  document.addEventListener('touchstart', function (e) {
+    var v = visor(), t = e.touches && e.touches[0]; soltar();
+    if (!v || !t || e.touches.length !== 1) return;
+    var lado = Math.min(innerWidth, innerHeight) * 0.25;
+    if (t.clientX < innerWidth - lado || t.clientY < innerHeight - lado) return;
+    toque = setTimeout(function () { toque = null; controles(v); }, TOQUE_LARGO_MS);
+  }, {passive: true});
+  ['touchend', 'touchmove', 'touchcancel'].forEach(function (ev) { document.addEventListener(ev, soltar, {passive: true}); });
   document.addEventListener('fullscreenchange', function () {
     var v = visor(); if (!v) return;
     var b = v.querySelector('[data-ppt="full"]'); if (!b) return;
@@ -683,8 +711,8 @@ PPT_VISOR_NUCLEO = """(function () {
   }
   new MutationObserver(preparar).observe(document.body, {childList: true, subtree: true});
   preparar();
-  window.__cmPpt = {tecla: tecla, accion: accion, visor: visor, ocultarMs: OCULTAR_MS};
-})();""" % PPT_OCULTAR_MS
+  window.__cmPpt = {tecla: tecla, accion: accion, visor: visor, toqueLargoMs: TOQUE_LARGO_MS};
+})();""" % PPT_TOQUE_LARGO_MS
 PPT_VISOR_JS = """<script>/* cm-ppt-visor */
 (function () {
   var d = window.parent && window.parent.document;

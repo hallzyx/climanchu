@@ -264,13 +264,21 @@ def test_visor_js_atajos_y_movimiento_reducido():
         assert k in js, k
     assert "requestFullscreen" in js and "exitFullscreen" in js and "fullscreenchange" in js
     assert "history.replaceState" in js and "searchParams.set('slide'" in js
-    assert "OCULTAR_MS = 2500" in js
+    assert "mousemove" not in js and "pointerdown" not in js and "OCULTAR" not in js   # el ratón no muestra la barra
+    atajo = re.search(r"function atajoControles\(e\) \{(.*?)\n  \}", js, re.S).group(1)
+    assert "e.altKey" in atajo and "!e.ctrlKey" in atajo                 # Ctrl obligatorio; con Alt (AltGr) no
+    assert "e.key === '.'" in atajo and "e.key === ','" in atajo
+    assert styles.PPT_ATAJO_CONTROLES == "Ctrl + ." and styles.PPT_TOQUE_LARGO_MS >= 600
+    oculta = re.search(r"\.cm-ppt-ctl\{([^}]*)\}", styles.CSS).group(1)
+    assert "visibility:hidden" in oculta and "pointer-events:none" in oculta and "opacity:0" in oculta
+    assert ":focus-within" not in re.sub(r"\.stApp label:focus-within", "", styles.CSS.split(".cm-ppt{", 1)[1])
     assert "cm-ppt-visor" in styles.PPT_VISOR_JS and "window.parent" in styles.PPT_VISOR_JS
     reducido = re.findall(r"@media \(prefers-reduced-motion:reduce\)\{([^\n]*)", styles.CSS)
     assert any(".cm-ppt-ctl" in r and ".cm-ppt-notas" in r and "transition:none" in r for r in reducido)
     assert any(".cm-slide>*" in r and "animation:none" in r for r in reducido)
-    grab = re.search(r"\.cm-ppt\.grabando[^{]*\{([^}]*)\}", styles.CSS).group(1)
+    grab = re.findall(r"\.cm-ppt\.grabando[^{]*\{([^}]*)\}", styles.CSS)
     assert "cursor:none" in grab                                        # ni el puntero sale en la grabación
+    assert "display:none" in grab                                       # ni la barra, ni con el atajo
 
 
 def _chromium():
@@ -321,19 +329,73 @@ def test_visor_js_en_un_navegador_real():
         assert pr.SLIDES[1].notas in pg.locator(".cm-ppt-nota.activa").text_content()
         pg.keyboard.press("Escape")
         assert not pg.locator("#cm-ppt").evaluate("v => v.classList.contains('con-notas')")
-        ctl = "() => getComputedStyle(document.querySelector('.cm-ppt-ctl')).visibility"
-        pg.wait_for_timeout(styles.PPT_OCULTAR_MS + 600)
-        assert pg.evaluate(ctl) == "hidden"                             # ratón quieto: sin controles
-        pg.mouse.move(600, 300); pg.mouse.move(620, 310)
+        ctl = ("() => { const c = getComputedStyle(document.querySelector('.cm-ppt-ctl'));"
+               " return [c.visibility, c.pointerEvents]; }")
+        assert pg.evaluate(ctl) == ["hidden", "none"]                   # oculta y sin capturar clics
+        for x in range(0, 1280, 160):                                   # (a) el ratón no la muestra
+            pg.mouse.move(x, 600)
+        pg.mouse.click(640, 680)
+        pg.wait_for_timeout(400)
+        assert pg.evaluate(ctl) == ["hidden", "none"]
+        assert pg.evaluate(i)[0] == "2"                                 # el clic oculto no pulsó nada
+        pg.keyboard.press("Alt+Control+Period")                         # (f) AltGr+. no es el atajo
+        assert pg.evaluate(ctl)[0] == "hidden"
+        pg.keyboard.press("Control+Period")                             # (b) Ctrl + . la muestra…
         pg.wait_for_timeout(300)
-        assert pg.evaluate(ctl) == "visible"
-        pg.wait_for_timeout(styles.PPT_OCULTAR_MS + 600)
-        assert pg.evaluate(ctl) == "hidden"                             # se esconden solos
+        assert pg.evaluate(ctl) == ["visible", "auto"]
+        pg.mouse.move(10, 10); pg.wait_for_timeout(300)
+        assert pg.evaluate(ctl)[0] == "visible"                         # …y se queda
+        pg.keyboard.press("Control+Period")                             # …y otra vez la oculta
+        pg.wait_for_timeout(300)
+        assert pg.evaluate(ctl) == ["hidden", "none"]
+        pg.keyboard.press("Control+Comma")                              # alternativa Ctrl + ,
+        assert pg.evaluate(ctl)[0] == "visible"
+        pg.keyboard.press("n"); pg.keyboard.press("Escape")             # Esc: primero las notas…
+        assert pg.evaluate(ctl)[0] == "visible"
+        assert not pg.locator("#cm-ppt").evaluate("v => v.classList.contains('con-notas')")
+        pg.keyboard.press("Escape")                                     # …luego la barra
+        pg.wait_for_timeout(300)
+        assert pg.evaluate(ctl)[0] == "hidden"
+        pg.keyboard.press("ArrowRight")                                 # (c) con la barra oculta todo sigue
+        assert pg.evaluate(i)[0] == "3"
+        pg.keyboard.press("n")
+        assert pg.locator("#cm-ppt").evaluate("v => v.classList.contains('con-notas')")
+        assert styles.PPT_ATAJO_TEXTO in pg.locator(".cm-ppt-notas").text_content()   # pista en el cajón
+        pg.keyboard.press("n")
+        pg.keyboard.press("f"); pg.wait_for_timeout(500)
+        assert pg.evaluate("() => !!document.fullscreenElement")
+        assert pg.evaluate(ctl)[0] == "hidden"
+        pg.keyboard.press("f"); pg.wait_for_timeout(500)
+        assert pg.evaluate("() => !document.fullscreenElement")
         lienzo = pg.evaluate("() => { const r = document.querySelector('.cm-ppt-lienzo').getBoundingClientRect();"
                              " const v = document.getElementById('cm-ppt');"
                              " return [r.width, r.height, v.scrollHeight <= v.clientHeight]; }")
         assert lienzo[0] == 1280 and abs(lienzo[1] - 720) < 1 and lienzo[2]   # llena la ventana, sin scroll
         b.close()
+
+
+def test_grabar_ni_el_atajo_muestra_controles_en_un_navegador_real():
+    """(d) ?grabar=1: Ctrl + . no muestra nada; las teclas siguen funcionando."""
+    from app.paginas import presentacion as vista
+    sync_playwright, ruta = _chromium()
+    pagina = ("<!doctype html><html><head><meta charset='utf-8'>" + styles.CSS.replace("%%", "%") +
+              "</head><body><div class='stApp'>" + vista.visor_html(1, grabar=True) + "</div></body></html>")
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path=ruta, args=["--no-sandbox"])
+        pg = b.new_page(viewport={"width": 1280, "height": 720})
+        pg.route("http://cm.test/ppt*", lambda r: r.fulfill(body=pagina, content_type="text/html"))
+        pg.goto("http://cm.test/ppt?grabar=1&slide=1")
+        pg.add_script_tag(content=styles.PPT_VISOR_NUCLEO)
+        pg.mouse.move(600, 600); pg.keyboard.press("Control+Period"); pg.wait_for_timeout(300)
+        assert pg.evaluate("() => document.getElementById('cm-ppt').className") == "cm-ppt grabando"
+        assert pg.locator(".cm-ppt-ctl").count() == 0
+        pg.keyboard.press("ArrowRight")
+        assert pg.evaluate("() => document.getElementById('cm-ppt').dataset.i") == "2"
+        b.close()
+
+
+def test_pista_del_atajo_en_la_vista_de_notas():
+    assert styles.PPT_ATAJO_TEXTO in _html(_app(notas="1"))
 
 
 # ----------------------------------------------------------------------------- vínculo con El Niño costero (sin causalidad)
