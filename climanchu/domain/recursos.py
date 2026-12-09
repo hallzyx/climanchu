@@ -34,6 +34,11 @@ REFERENCIAS: dict[str, dict] = {
     CARPA: {"por_persona": None, "max_zona_fria": None, "fuente": "sin referencia cargada"},
 }
 
+# Dónde se ajusta la cantidad por persona. El texto lo muestra la página Recursos (con pestañas); el PDF, que no
+# tiene pestañas, lo cambia por DONDE_AJUSTAR_PDF.
+DONDE_AJUSTAR = "ajústalo en la pestaña Inventario o en la ficha de la comunidad"
+DONDE_AJUSTAR_PDF = "ajústalo en Recursos (Inventario o la ficha de la comunidad)"
+
 ALOJAMIENTOS = ("sin_dato", "protegido", "basico", "limitado", "danado")
 ETIQUETAS_ALOJAMIENTO = {
     "sin_dato": "Sin dato (verificar)", "protegido": "Protección adecuada",
@@ -168,7 +173,7 @@ def requerimiento_comunidad(f: Ficha, por_persona: dict[str, int | None] | None 
         pp = pp_usada.get(FRAZADA)
         calc = "" if pp is None else f"se calcula {_cifra(pp)} frazada{'' if pp == 1 else 's'} por persona; "
         avisos.append(f"Zona fría: {calc}la referencia permite hasta {tope} frazadas por persona en zona fría: "
-                      "ajústalo en Recursos → Inventario (o en la ficha de la comunidad). El evaluador decide "
+                      f"{DONDE_AJUSTAR}. El evaluador decide "
                       "según la necesidad real.")
     sin_ref = [ETIQUETAS[b] for b in BIENES if personas_ok and req[b] is None]
     if sin_ref:

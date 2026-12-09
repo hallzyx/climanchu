@@ -190,3 +190,10 @@ def test_frazadas_explican_personas_por_cantidad_y_la_nota_de_zona_fria_es_coher
     for n in inf.notas_recursos:
         if "Zona fría" in n:
             assert "se calcula 1 frazada por persona" in n and "hasta 3 frazadas por persona" in n
+
+
+def test_nota_de_zona_fria_del_pdf_no_habla_de_pestanas():
+    inf = rp.construir_informe(datos())
+    notas = [n for n in inf.notas_recursos if "Zona fría" in n]
+    assert notas and all("ajústalo en Recursos (Inventario o la ficha de la comunidad)" in n for n in notas)
+    assert all("pestaña" not in n and "Recursos → Inventario" not in n for n in notas)

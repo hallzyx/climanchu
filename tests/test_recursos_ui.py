@@ -229,3 +229,101 @@ def test_textos_obligatorios():
     assert ui.ETIQUETA_DEMO == "DATOS DE DEMOSTRACIÓN (ficticios)"
     assert "agregadas" in ui.AVISO_PRIVACIDAD
     assert ui.PLACEHOLDER_PP == "ingrese la cantidad por persona"
+
+
+# ----------------------------------------------------------------------------- textos de la página /recursos
+def _demo_frazadas():
+    """Requerido / neto / faltante de frazadas calculados aparte, desde los datos de demostración."""
+    req = sum((f.afectadas + f.damnificadas) * rc.REFERENCIAS[rc.FRAZADA]["por_persona"]
+              for f in rc.datos_demo() if f.afectadas is not None and f.damnificadas is not None)
+    inv = rc.inventario_demo()
+    neto = inv["disponible"][rc.FRAZADA] - inv["comprometido"][rc.FRAZADA]
+    sin = [f.nombre for f in rc.datos_demo() if f.afectadas is None or f.damnificadas is None]
+    return req, neto, sin
+
+
+def test_subtitulo_dice_para_que_sirve_que_los_datos_son_de_ejemplo_y_que_la_ia_no_los_calcula():
+    para_que, origen = ui.SUBTITULO
+    assert "frazadas faltan" in para_que and "almacén" in para_que
+    assert "de ejemplo" in origen and "EDAN" in origen
+    assert "La IA no calcula estas cifras" in origen and "pronostica el frío" in origen
+
+
+def test_tarjeta_del_faltante_muestra_la_resta_calculada(est):
+    from app import recursos_view as rv
+    req, neto, sin = _demo_frazadas()
+    assert sin == ["Recuay"]
+    c = ui.calcular_todo(est, NOMBRES)
+    html_ = rv.kpis_frazadas(c, [])
+    assert f"{req} requeridas − {neto} libres en almacén" in html_            # 258 − 160
+    assert "al menos, porque falta Recuay" in html_ and f"{req - neto} (al menos)" in html_
+    assert "como mínimo" not in html_ and "rojo o ámbar" not in html_
+    f = c["faltantes"][rc.FRAZADA]
+    assert ui.resta_frazadas(f) == f"{req} requeridas − {neto} libres en almacén · al menos, porque falta Recuay"
+
+
+def test_resta_singular_plural_y_sin_comunidades_pendientes():
+    f = rc.Faltante(rc.FRAZADA, 1, 1, 0, 1, 0, 1.0, True, ["Caraz", "Recuay"])
+    assert ui.resta_frazadas(f) == "1 requerida − 1 libre en almacén · al menos, porque faltan Caraz y Recuay"
+    f = rc.Faltante(rc.FRAZADA, 10, 4, 0, 4, 6, 0.4, False, [])
+    assert ui.resta_frazadas(f) == "10 requeridas − 4 libres en almacén"
+    assert ui.resta_frazadas(rc.Faltante(rc.CAMA, None, 4, 0, 4, None, None, True, ["X"])) == ""
+
+
+def test_bienes_sin_calcular_van_en_una_sola_linea_y_nunca_como_cero(est):
+    from app import recursos_view as rv
+    c = ui.calcular_todo(est, NOMBRES)
+    sin = ui.bienes_sin_cantidad(c["reqs"])
+    assert sin == [rc.CAMA, rc.COLCHON, rc.CARPA]
+    assert ui.linea_sin_calcular(sin) == ("Camas, colchones y carpas: sin calcular hasta que se ingrese la cantidad "
+                                          "por persona (pestaña Inventario).")
+    falt = rv.tabla_faltantes(ui.filas_faltantes(c["faltantes"]), sin)
+    req = rv.tabla_requerimiento(ui.filas_requerimiento(c["reqs"], c["faltantes"], c["errores"]), sin)
+    for t in (falt, req):
+        assert "sin calcular" not in t and "Camas" not in t and "Carpas" not in t
+    assert "Frazadas" in falt and "Frazadas" in req
+    # sin omitir, los bienes sin cantidad se rotulan «sin calcular», nunca 0
+    for fila in ui.filas_faltantes(c["faltantes"]):
+        if fila["bien"] in sin:
+            assert fila["requerido"] == fila["faltante"] == "sin calcular"
+    # el dato de que no hay referencia cargada sigue en «¿Cómo se calcula?»
+    det = rv.como_se_calcula(c, [])
+    assert "Camas, colchones y carpas" in det and "no hay referencia cargada" in det and "IA no interviene" in det
+
+
+def test_con_cantidad_por_persona_el_bien_vuelve_a_la_tabla(est):
+    from app import recursos_view as rv
+    est[ui.clave_pp(rc.CAMA)] = 1.0
+    c = ui.calcular_todo(est, NOMBRES)
+    sin = ui.bienes_sin_cantidad(c["reqs"])
+    assert rc.CAMA not in sin and ui.linea_sin_calcular(sin).startswith("Colchones y carpas:")
+    assert "Camas" in rv.tabla_faltantes(ui.filas_faltantes(c["faltantes"]), sin)
+
+
+def test_textos_de_vacio_son_ciertos_para_fichas_e_inventario(est):
+    assert "se asume que no hay (0)" in ui.TEXTO_INVENTARIO_VACIO
+    assert "nunca se da por disponible lo que no está anotado" in ui.TEXTO_INVENTARIO_VACIO
+    assert "no registrado" in ui.TEXTO_FICHA_VACIA and "nunca cero" in ui.TEXTO_FICHA_VACIA
+    est[ui.clave_inv("disponible", rc.FRAZADA)] = None          # inventario vacío -> 0 disponible
+    est[ui.clave_inv("comprometido", rc.FRAZADA)] = None
+    f = ui.calcular_todo(est, NOMBRES)["faltantes"][rc.FRAZADA]
+    assert f.disponible == 0 and f.neto == 0 and f.faltante == f.requerido
+    est[ui.clave_ficha(0, "afectadas")] = None                   # ficha vacía -> no registrado, no cero
+    r = ui.calcular_todo(est, NOMBRES)["reqs"][0]
+    assert r.personas is None and r.requerido[rc.FRAZADA] is None and "personas afectadas" in r.pendientes
+
+
+def test_nota_de_necesidades_particulares_y_que_no_cambian_la_cifra(est):
+    assert ui.NOTA_NECESIDADES == "Informativo: no cambia el cálculo de frazadas; ayuda a priorizar la entrega."
+    antes = ui.calcular_todo(est, NOMBRES)["faltantes"][rc.FRAZADA]
+    for campo in ("ninos_pequenos", "adultos_mayores", "movilidad_reducida"):
+        est[ui.clave_ficha(0, campo)] = 0
+    est[ui.clave_ficha(0, "alojamiento")] = "danado"
+    despues = ui.calcular_todo(est, NOMBRES)["faltantes"][rc.FRAZADA]
+    assert (antes.requerido, antes.faltante) == (despues.requerido, despues.faltante)
+
+
+def test_la_pagina_ya_no_dice_recursos_inventario_ni_cuenta_vacios_como_cero():
+    src = (Path(__file__).resolve().parents[1] / "app" / "recursos_view.py").read_text(encoding="utf-8")
+    assert "Recursos → Inventario" not in src and "se cuenta como 0" not in src
+    assert "ui.NOTA_NECESIDADES" in src and "ui.TEXTO_INVENTARIO_VACIO" in src and "ui.SUBTITULO" in src

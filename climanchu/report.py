@@ -221,7 +221,8 @@ def construir_informe(d: DatosInforme) -> Informe:
                 "cobertura": _cobertura(f.cobertura), "obs": "; ".join(obs),
             })
     for r in d.requerimientos:
-        notas += [_es(f"{r.nombre}: {a}") for a in r.avisos if "Zona fría" in a]
+        notas += [_es(f"{r.nombre}: {a}".replace(rc.DONDE_AJUSTAR, rc.DONDE_AJUSTAR_PDF))
+                  for a in r.avisos if "Zona fría" in a]
     for nm, msg in d.errores_recursos.items():
         notas.append(f"{nm}: dato inválido ({msg}); faltan datos: no se calcula hasta corregirlo.")
 

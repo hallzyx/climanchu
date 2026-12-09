@@ -20,13 +20,15 @@ from .paginas import esc, md, titulo
 
 
 # ----------------------------------------------------------------------------- HTML de tablas
-def tabla_requerimiento(filas: list[dict]) -> str:
-    cab = "".join(f"<th scope='col'>{esc(ui.ETIQUETAS_CORTAS[b])}</th>" for b in rc.BIENES)
+def tabla_requerimiento(filas: list[dict], omitir: list[str] | tuple = ()) -> str:
+    """`omitir`: bienes sin cantidad por persona; van en una sola línea aparte, no en columnas de «sin calcular»."""
+    bienes = [b for b in rc.BIENES if b not in omitir]
+    cab = "".join(f"<th scope='col'>{esc(ui.ETIQUETAS_CORTAS[b])}</th>" for b in bienes)
     cuerpo = []
     for f in filas:
         tot = f["nombre"] == "TOTAL"
         cls = "tot" if tot else ("pend" if f["pendiente"] else "")
-        celdas = "".join(f'<td class="{"na" if not f[b][0].isdigit() else ""}">{esc(f[b])}</td>' for b in rc.BIENES)
+        celdas = "".join(f'<td class="{"na" if not f[b][0].isdigit() else ""}">{esc(f[b])}</td>' for b in bienes)
         estado = f'<span class="cm-st {"pend" if f["pendiente"] else "ok"}">{esc(f["estado"])}</span>'
         cuerpo.append(f'<tr class="{cls}"><th scope="row">{esc(f["nombre"])}</th><td>{estado}</td>'
                       f'<td class="{"na" if not f["personas"][0].isdigit() else ""}">{esc(f["personas"])}</td>{celdas}'
@@ -36,9 +38,12 @@ def tabla_requerimiento(filas: list[dict]) -> str:
             f'<th scope="col">Datos que faltan</th></tr></thead><tbody>{"".join(cuerpo)}</tbody></table></div>')
 
 
-def tabla_faltantes(filas: list[dict]) -> str:
+def tabla_faltantes(filas: list[dict], omitir: list[str] | tuple = ()) -> str:
+    """`omitir`: bienes sin cantidad por persona (se nombran en una sola línea bajo la tabla)."""
     cuerpo = []
     for f in filas:
+        if f["bien"] in omitir:
+            continue
         nota = "Sin cantidad por persona: ingrésela en la pestaña «Inventario»." if f["sin_calcular"] \
             else f["nota"]
         na = lambda s: "na" if not s[0].isdigit() else ""  # noqa: E731
@@ -67,12 +72,35 @@ def kpis_frazadas(calc: dict, est: list[dict] | None = None) -> str:
         na = "" if v[0].isdigit() else "na"
         return f'<div class="cm-kpi"><span>{esc(lbl)}</span><b class="{na}">{esc(v)}</b>' + \
             (f"<small>{esc(sub)}</small>" if sub else "") + "</div>"
-    detalle = rt.frase_requerido(calc, est or []) or ""
-    detalle = detalle[len(c["requerido"]):].strip() if detalle.startswith(c["requerido"]) else ""
-    falta = k("Frazadas que faltan", c["faltante"], "mínimo conocido" if c["incompleto"] else "")
+    n = len(calc.get("reqs") or [])
+    resta = ui.resta_frazadas(calc["faltantes"].get(rc.FRAZADA))
+    falta = k("Frazadas que faltan", c["faltante"], resta)
     return ('<div class="cm-kpis">' + falta.replace('class="cm-kpi"', 'class="cm-kpi dest"', 1)
-            + k("Frazadas requeridas", c["requerido"], detalle)
-            + k("Netas en almacén", c["neto"], "disponible − comprometido") + "</div>")
+            + k("Frazadas requeridas", c["requerido"], f"para las {n} comunidades" if n else "")
+            + k("Libres en almacén (netas)", c["neto"], "disponible − comprometido") + "</div>")
+
+
+def como_se_calcula(calc: dict, est: list[dict] | None = None) -> str:
+    """Contenido del desplegable «¿Cómo se calcula?»: fórmula, «al menos», reparto por nivel y bienes sin referencia."""
+    ref = rc.REFERENCIAS[rc.FRAZADA]
+    partes = [
+        f'<b>Frazadas requeridas</b> = (personas afectadas + damnificadas) × frazadas por persona, redondeado hacia '
+        f'arriba. Referencia: {ref["por_persona"]} por persona; INDECI (Anexo N.º 06) admite hasta '
+        f'{ref["max_zona_fria"]} en zona fría, pendiente de confirmar con la normativa vigente.',
+        '<b>Libres en almacén (netas)</b> = disponible − comprometido (ya reservado para otro uso).',
+        '<b>Faltan</b> = requeridas − libres en almacén (nunca negativo).',
+        '<b>«Al menos»</b>: a algunas comunidades les faltan datos; no se cuentan como cero y el requerido real '
+        'puede ser mayor.',
+    ]
+    frase = rt.frase_requerido(calc, est or []) or ""
+    if "rojo o ámbar" in frase:
+        partes.append(f"<b>Cuántas son para las comunidades en rojo o ámbar:</b> {esc(frase)}.")
+    sin_ref = [ui.ETIQUETAS_CORTAS[b].lower() for b in rc.BIENES if rc.REFERENCIAS[b]["por_persona"] is None]
+    if sin_ref:
+        partes.append(f"<b>{esc(ui.lista_y(sin_ref).capitalize())}</b>: no hay referencia cargada; sin una cantidad "
+                      "por persona no se calculan (nunca se muestran como cero).")
+    partes.append("La IA no interviene en estas cifras: solo pronostica frío y viento y ordena las visitas.")
+    return "".join(f'<p class="cm-small">{p}</p>' for p in partes)
 
 
 # ----------------------------------------------------------------------------- una ficha
@@ -83,21 +111,22 @@ def _ficha(i: int, nombre: str, ctx: dict, r: rc.Requerimiento, error: str | Non
         if c:
             clase = rt.CLASE_NIVEL[c["nv"]]
             cab += f'<span class="cm-tag">{c["pos"]}.º en revisar</span>' + styles.nivel_html(clase, c["sym"], c["nivel"], c["desc"])
-        md(f'<div class="cm-ficha-h">{cab}</div><span class="cm-kick">Personas y alojamiento</span>')
-        a, b, s = st.columns(3)
+        md(f'<div class="cm-ficha-h">{cab}</div><span class="cm-kick">Personas que necesitan abrigo</span>')
+        a, b = st.columns(2)
         a.number_input(ui.ETIQUETAS_CAMPO["afectadas"], key=ui.clave_ficha(i, "afectadas"), value=None, step=1,
                        placeholder=ui.NO_REGISTRADO)
         b.number_input(ui.ETIQUETAS_CAMPO["damnificadas"], key=ui.clave_ficha(i, "damnificadas"), value=None, step=1,
                        placeholder=ui.NO_REGISTRADO)
-        s.selectbox(ui.ETIQUETAS_CAMPO["alojamiento"], rc.ALOJAMIENTOS, key=ui.clave_ficha(i, "alojamiento"),
-                    format_func=lambda k: rc.ETIQUETAS_ALOJAMIENTO[k])
-        md('<span class="cm-kick" style="margin-top:var(--e2)">Necesidades particulares · solo cifras agregadas</span>')
+        md('<span class="cm-kick" style="margin-top:var(--e4)">Necesidades particulares · solo cifras agregadas</span>'
+           f'<p class="cm-small">{esc(ui.NOTA_NECESIDADES)}</p>')
+        st.selectbox(ui.ETIQUETAS_CAMPO["alojamiento"], rc.ALOJAMIENTOS, key=ui.clave_ficha(i, "alojamiento"),
+                     format_func=lambda k: rc.ETIQUETAS_ALOJAMIENTO[k], help=ui.AYUDA_ALOJAMIENTO)
         c1, c2, c3 = st.columns(3)
         for col, campo in zip((c1, c2, c3), ("ninos_pequenos", "adultos_mayores", "movilidad_reducida")):
             col.number_input(ui.ETIQUETAS_CAMPO[campo], key=ui.clave_ficha(i, campo), value=None, step=1,
                              placeholder=ui.NO_REGISTRADO)
         st.checkbox(ui.ETIQUETAS_CAMPO["zona_fria"], key=ui.clave_ficha(i, "zona_fria"),
-                    help="Lo marca el evaluador según altitud y clima del lugar; no se deduce del pronóstico.")
+                    help=ui.AYUDA_ZONA_FRIA)
         if st.session_state.get(ui.clave_ficha(i, "zona_fria")):
             st.number_input("Frazadas por persona en esta comunidad (opcional)", key=ui.clave_frazada_local(i),
                             value=None, step=0.5, format="%g", placeholder="vacío = usar el valor general",
@@ -114,8 +143,9 @@ def _ficha(i: int, nombre: str, ctx: dict, r: rc.Requerimiento, error: str | Non
             pend = ", ".join(r.pendientes) if not error else "corregir el dato inválido"
             partes.append('<span class="cm-st pend">Faltan datos de la comunidad</span> '
                           f'<span class="cm-small">Falta registrar: {esc(pend)}</span>')
+        # «sin calcular» (sin cantidad por persona) no se repite bien por bien: lo dice el aviso de abajo
         items = "".join(f'<li><span>{esc(k)}</span><b class="{"na" if not v[0].isdigit() else ""}">{esc(v)}</b></li>'
-                        for k, v in ui.resumen_comunidad(r))
+                        for k, v in ui.resumen_comunidad(r) if v != ui.SIN_CALCULAR)
         partes.append(f'<span class="cm-kick" style="margin-top:var(--e4)">Requerimiento preliminar</span>'
                       f'<ul class="cm-req">{items}</ul>')
         for av in r.avisos:
@@ -136,21 +166,21 @@ def _cabecera(estado) -> None:
                       args=(estado,), use_container_width=True, icon=styles.ic("reiniciar"))
         c3, c4 = st.columns([3, 1.4], vertical_alignment="center", gap="medium")
         with c3:
-            md('<p class="cm-aviso"><b>Preliminar y editable.</b> Las necesidades reales las determina el evaluador '
-               '(EDAN); las cifras de referencia (INDECI) están pendientes de confirmar. Climanchu no reparte bienes.</p>')
+            md('<p class="cm-aviso"><b>Preliminar y editable.</b> Decide el evaluador (EDAN); las cifras de '
+               'referencia (INDECI) están por confirmar. Climanchu no reparte bienes.</p>')
         with c4:
             with st.popover("Más información", icon=styles.ic("info"), use_container_width=True):
                 md(f'<p>{esc(ui.AVISO_H4)}</p><p>{esc(ui.AVISO_PRIVACIDAD)}</p>'
                    '<p>Climanchu solo documenta necesidad y faltante: no reparte bienes entre comunidades.</p>'
-                   '<p>Un campo vacío es <b>no registrado</b> (faltan datos), nunca cero.</p>')
+                   f'<p>{esc(ui.TEXTO_FICHA_VACIA)} {esc(ui.TEXTO_INVENTARIO_VACIO)}</p>')
 
 
 def render(d: cx.Datos) -> None:
     estado = st.session_state
     nombres = ui.nombres_demo()
-    titulo("¿Alcanza el abrigo?",
-           "Registra cuántas personas necesitan abrigo y qué hay en el almacén. Un campo vacío es "
-           "<b>no registrado</b>, nunca cero.")
+    # dos líneas de entradilla: para qué sirve · de dónde salen los datos y qué hace (y no hace) la IA
+    titulo("¿Alcanza el abrigo?", esc(ui.SUBTITULO[0]) + '</p><p class="cm-lead" style="margin-top:var(--e2)">'
+           + esc(ui.SUBTITULO[1]))
     _cabecera(estado)
 
     calc = cx.calculo_recursos()
@@ -166,19 +196,21 @@ def render(d: cx.Datos) -> None:
     if t_res.open:
         with t_res:
             est = rt.estaciones(d.prio, d.lima, h, largo, cx.serie(sim), calc)
+            sin_cant = ui.bienes_sin_cantidad(calc["reqs"])
             md(kpis_frazadas(calc, est))
+            if sin_cant:
+                md(f'<p class="cm-nota-ic" style="margin-top:var(--e3)">{styles.icono_html("info")}'
+                   f'<span>{esc(ui.linea_sin_calcular(sin_cant))}</span></p>')
+            with st.expander("¿Cómo se calcula?", icon=styles.ic("calcular")):
+                md(como_se_calcula(calc, est))
             md('<h2 class="cm-h2">Faltantes frente al inventario</h2>')
             if calc["error_inventario"]:
                 md(f'<div class="cm-callout err"><b class="t">Dato inválido</b>{esc(calc["error_inventario"])}. '
                    'Corrija el inventario para calcular los faltantes.</div>')
             else:
-                md(tabla_faltantes(ui.filas_faltantes(calc["faltantes"])))
-            with st.expander("¿Cómo se calcula el faltante?", icon=styles.ic("calcular")):
-                md('<p class="cm-small">Faltante = requerido − neto (nunca negativo), redondeado hacia arriba. '
-                   '«Mínimo conocido»: a algunas comunidades les faltan datos; no se cuentan como cero y el requerido '
-                   'real puede ser mayor.</p>')
+                md(tabla_faltantes(ui.filas_faltantes(calc["faltantes"]), sin_cant))
             md('<h2 class="cm-h2">Requerimiento preliminar por comunidad</h2>')
-            md(tabla_requerimiento(ui.filas_requerimiento(calc["reqs"], calc["faltantes"], calc["errores"])))
+            md(tabla_requerimiento(ui.filas_requerimiento(calc["reqs"], calc["faltantes"], calc["errores"]), sin_cant))
 
     if t_fic.open:
         with t_fic:
@@ -222,5 +254,4 @@ def render(d: cx.Datos) -> None:
                         c2.number_input(f"Comprometido · {rc.ETIQUETAS[b]}", key=ui.clave_inv("comprometido", b),
                                         value=None, step=1, placeholder=ui.NO_REGISTRADO,
                                         help=styles.GLOSARIO["comprometido"])
-                    md('<p class="cm-small" style="margin-top:var(--e3)">Una casilla vacía del inventario se cuenta como 0 '
-                       '(lo no registrado no se da por disponible).</p>')
+                    md(f'<p class="cm-small" style="margin-top:var(--e3)">{esc(ui.TEXTO_INVENTARIO_VACIO)}</p>')

@@ -138,3 +138,10 @@ def test_comprometido_mayor_que_disponible_se_marca():
 def test_aviso_de_zona_fria_aparece_aunque_falte_poblacion():
     r = rc.requerimiento_comunidad(rc.Ficha("X", None, None, "sin_dato", zona_fria=True))
     assert r.estado == "pendiente" and any("hasta 3 frazadas" in a for a in r.avisos)
+
+
+def test_aviso_de_zona_fria_dice_donde_ajustarlo_dentro_de_recursos():
+    r = rc.requerimiento_comunidad(ficha("A", 40, zona_fria=True))
+    aviso = next(a for a in r.avisos if "Zona fría" in a)
+    assert "ajústalo en la pestaña Inventario o en la ficha de la comunidad" in aviso
+    assert "Recursos → Inventario" not in aviso and "El evaluador decide" in aviso

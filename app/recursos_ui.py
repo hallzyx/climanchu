@@ -43,6 +43,19 @@ AVISO_PRIVACIDAD = ("Privacidad: solo se registran cifras agregadas por comunida
                     "nunca nombres, documentos ni datos personales.")
 ETIQUETA_DEMO = "DATOS DE DEMOSTRACIÓN (ficticios)"
 
+# Subtítulo de la página en dos líneas: primero para qué sirve; luego de dónde salen los datos y qué hace la IA.
+SUBTITULO = ("Calcula cuántas frazadas faltan: quien necesita abrigo menos lo libre en almacén.",
+             "Personas e inventario son de ejemplo (en la realidad los registran el evaluador EDAN y el "
+             "almacén). La IA no calcula estas cifras: solo pronostica el frío y ordena las visitas.")
+NOTA_NECESIDADES = "Informativo: no cambia el cálculo de frazadas; ayuda a priorizar la entrega."
+AYUDA_ZONA_FRIA = ("Lo marca el evaluador según altitud y clima del lugar; no se deduce del pronóstico. Por sí sola "
+                   "no cambia la cifra: muestra el aviso de la referencia (hasta 3 frazadas por persona) y permite "
+                   "indicar las frazadas por persona de esta comunidad.")
+AYUDA_ALOJAMIENTO = "No cambia la cifra de frazadas; sin este dato la ficha queda con «faltan datos»."
+TEXTO_INVENTARIO_VACIO = ("Si no registra existencias, se asume que no hay (0): nunca se da por disponible lo que "
+                          "no está anotado.")
+TEXTO_FICHA_VACIA = "En las fichas, un dato vacío es «no registrado» (faltan datos), nunca cero."
+
 
 # ----------------------------------------------------------------------------- claves de estado
 def clave(*partes) -> str:
@@ -340,6 +353,46 @@ def resumen_comunidad(r: rc.Requerimiento) -> list[tuple[str, str]]:
         out.append((ETIQUETAS_CORTAS[b], fmt_cantidad(v) if v is not None
                     else (PENDIENTE if r.personas is None else SIN_CALCULAR)))
     return out
+
+
+def lista_y(partes: list[str]) -> str:
+    """['a'] -> 'a'; ['a', 'b', 'c'] -> 'a, b y c'."""
+    partes = list(partes)
+    return partes[0] if len(partes) == 1 else ", ".join(partes[:-1]) + " y " + partes[-1]
+
+
+def resta_frazadas(f: rc.Faltante | None) -> str:
+    """'258 requeridas − 160 libres en almacén · al menos, porque falta Recuay' (desde el Faltante del dominio).
+
+    '' si no hay requerido calculado. No calcula nada: solo pone en palabras la resta que ya hizo el dominio.
+    """
+    if f is None or f.requerido is None:
+        return ""
+    txt = (f"{fmt_entero(f.requerido)} requerida{'' if f.requerido == 1 else 's'} − {fmt_entero(f.neto)} "
+           f"libre{'' if f.neto == 1 else 's'} en almacén")
+    if f.incompleto and f.comunidades_pendientes:
+        n = f.comunidades_pendientes
+        txt += f" · al menos, porque falta{'' if len(n) == 1 else 'n'} {lista_y(n)}"
+    return txt
+
+
+def bienes_sin_cantidad(reqs: list[rc.Requerimiento]) -> list[str]:
+    """Bienes que no se calculan para NINGUNA comunidad con población registrada (no hay cantidad por persona).
+
+    Se agrupan en una sola línea en vez de repetir «sin calcular» fila por fila. Nunca se muestran como cero.
+    """
+    con_personas = [r for r in reqs if r.personas is not None]
+    if not con_personas:
+        return []
+    return [b for b in rc.BIENES if all(r.requerido.get(b) is None for r in con_personas)]
+
+
+def linea_sin_calcular(bienes: list[str]) -> str:
+    """'Camas, colchones y carpas: sin calcular hasta que se ingrese la cantidad por persona (pestaña Inventario).'"""
+    if not bienes:
+        return ""
+    s = lista_y([ETIQUETAS_CORTAS[b].lower() for b in bienes])
+    return f"{s[0].upper()}{s[1:]}: {SIN_CALCULAR} hasta que se ingrese la cantidad por persona (pestaña Inventario)."
 
 
 # ----------------------------------------------------------------------------- contexto del hito 3
