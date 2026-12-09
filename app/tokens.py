@@ -115,6 +115,7 @@ SLIDE = {
     "sl-titulo": "3.7cqw",     # ≈ 44 px en una slide de 1200 px (título de una línea)
     "sl-cifra": "6.2cqw",      # ≈ 74 px
     "sl-dibujo": "14cqw",      # alto máximo de cada ilustración (≈ 270 px a 1920); en un teléfono manda el ancho
+    "sl-dibujo-g": "17cqw",    # alto máximo de las ilustraciones con rótulos que deben leerse (slides 1 y 2)
     "sl-leyenda-ancho": "40cqw",  # ancho máximo de la leyenda con dos dibujos: escala con el lienzo (no se parte)
     "sl-cuerpo": "2.45cqw",    # ≈ 29 px
     "sl-leyenda": "2.1cqw",    # ≈ 25 px: lo que dice cada ilustración

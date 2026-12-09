@@ -400,6 +400,7 @@ abbr[title],[title].cm-def{text-decoration:underline dotted;text-underline-offse
 .cm-sl-panel{flex:1 1 0;min-width:0;margin:0;display:flex;flex-direction:column;align-items:center;gap:max(var(--e3),calc(var(--sl-hueco) / 2))}
 .cm-sl-dib{width:100%%;display:flex;justify-content:center;align-items:center}
 .cm-sl-dib svg{display:block;width:100%%;height:auto;max-height:max(var(--e6),var(--sl-dibujo))}
+.cm-sl-fig.grande .cm-sl-dib svg{max-height:max(var(--e6),var(--sl-dibujo-g))}
 .cm-sl-dib.cifra b{font-family:var(--f-head);font-size:max(var(--t-num-xl),var(--sl-cifra));font-weight:var(--w-medio);line-height:var(--lh-apretada);
   color:var(--naranja-t);font-variant-numeric:lining-nums;white-space:nowrap}
 .cm-sl-panel figcaption{display:flex;flex-direction:column;gap:var(--e1);text-align:center;max-width:100%%}

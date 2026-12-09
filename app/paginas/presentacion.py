@@ -84,7 +84,7 @@ def slide_html(i: int, activa: bool = True) -> str:
     return (f'<section class="cm-slide{" activa" if activa else ""}" data-slide="{i}" aria-roledescription="slide" '
             f'aria-label="Slide {i} de {n}: {esc(s.etiqueta)}"{"" if activa else " aria-hidden=true"}>'
             f'<div class="cm-sl-cab">{cab}</div>'
-            f'<div class="cm-sl-fig n{len(s.paneles)}{" con" if s.conector else ""}">{figura}</div>{cierre}'
+            f'<div class="cm-sl-fig n{len(s.paneles)}{" con" if s.conector else ""}{" grande" if s.grande else ""}">{figura}</div>{cierre}'
             f'<div class="cm-sl-pie"><span>{esc(s.pie)}</span><b aria-hidden="true">{i} / {n}</b></div>'
             "</section>")
 

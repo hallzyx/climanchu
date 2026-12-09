@@ -35,6 +35,7 @@ class Slide:
     paneles: tuple[Panel, ...] = ()    # la ilustración: 1 a 3 dibujos con su leyenda
     conector: str = ""                 # rótulo de la flecha entre dibujos («más detalle»); vacío = flecha sola
     cierre: str = ""                   # línea final bajo la ilustración (p. ej., el aviso honesto), opcional
+    grande: bool = False               # dibujos más altos (slides con ilustración que se lee sola, con rótulos)
     pie: str = ""                      # fuente o aviso, en pequeño
     url: str = ""                      # URL de la fuente (va en las notas y en el archivo, no en la slide)
     contexto: tuple[str, ...] = ()     # URLs de contexto por verificar (solo notas y archivo, nunca en la slide)
@@ -53,48 +54,53 @@ SLIDES: tuple[Slide, ...] = (
     Slide(
         clave="problema",
         etiqueta="El problema",
-        titulo="Noche de helada: ¿a quién abrigamos primero?",
+        titulo="Responsable de Defensa Civil: ¿a quién abrigas primero esta noche?",
         paneles=(
-            Panel(dibujo="noche", texto="Pocas frazadas para muchas comunidades."),
+            Panel(dibujo="noche", texto="Varias comunidades, pocas frazadas.",
+                  detalle="Esta noche se anuncia helada."),
             Panel(cifra="1\u00a0088", texto="distritos en riesgo por heladas y friaje.",
                   detalle="Y con la alerta de El Niño costero, lluvias y huaicos dañan casas: "
                           "más familias quedan expuestas al frío."),
         ),
+        grande=True,
         pie="Fuente: Plan Multisectorial ante Heladas y Friaje 2025-2027, D. S. N.º 009-2025-PCM (El Peruano, 2025).",
         url="https://busquedas.elperuano.pe/dispositivo/NL/2363371-1/",
         contexto=("https://www.gob.pe/institucion/senamhi/colecciones/1308-comunicados-enfen",
                   "https://elperuano.pe/noticia/310031-enfen-ratifica-que-nino-costero-mantendra-su-intensidad-"
                   "extraordinaria-hasta-febrero-de-2027"),
-        notas=("Imaginemos una noche de helada en la sierra. "
-               "Hay pocas frazadas para muchas comunidades. "
-               "Alguien decide a cuál llegar primero. "
+        notas=("Imagina que eres responsable de Defensa Civil de una municipalidad de Áncash. "
+               "Esta noche se anuncia helada. "
+               "Tienes varias comunidades, pero frazadas para pocas. "
+               "¿A cuál llevas el abrigo primero? "
                "El Estado cuenta mil ochenta y ocho distritos en riesgo por heladas y friaje. "
-               "Y este año, con la alerta de El Niño costero, lluvias y huaicos dañan casas "
+               "Y este año, con El Niño costero, lluvias y huaicos dañan casas "
                "y dejan más familias expuestas al frío. "
-               "¿Con qué información decide?"),
+               "Para decidir, necesitas saber dónde hará más frío. "
+               "¿Y qué te dice el pronóstico?"),
     ),
     Slide(
         clave="brecha",
-        etiqueta="Por qué no alcanza",
-        titulo="El pronóstico de hoy ve la sierra borrosa.",
+        etiqueta="Lo que te falta saber",
+        titulo="Un solo dato por zona; el frío no es parejo.",
         paneles=(
-            Panel(dibujo="borroso", texto="Hoy: un solo dato para todo.",
-                  detalle="Valle y puna, el mismo frío."),
-            Panel(dibujo="mosaico", texto="Climanchu: cada lugar, su frío.",
-                  detalle="Azul en la puna, cálido en el valle."),
+            Panel(dibujo="una_zona", texto="Pronóstico de hoy: un solo dato para toda esta zona.",
+                  detalle="La puna y el valle reciben el mismo dato."),
+            Panel(dibujo="cada_lugar", texto="Lo que necesitas: el frío de cada comunidad.",
+                  detalle="Así sabes cuál pasará la noche más fría."),
         ),
-        conector="más detalle",
-        cierre="En un mismo bloque del pronóstico global, un valle y una puna pueden diferir hasta 22\u00a0°C.",
-        notas=("Hoy se decide con un pronóstico que ve la sierra borrosa: "
-               "un solo dato para todo. "
-               "Pero ahí dentro puede haber hasta veintidós grados de diferencia entre un valle y una puna. "
-               "No sabemos qué comunidad pasará la noche más fría. "
-               "¿Y si pudiéramos verla de cerca?"),
+        grande=True,
+        cierre="Dentro de una misma zona del pronóstico, un valle y una puna pueden diferir hasta 22\u00a0°C.",
+        notas=("El pronóstico de hoy da un solo dato para toda una zona enorme. "
+               "Pero en esa misma zona, un valle y una puna no tienen el mismo frío: "
+               "hasta veintidós grados de diferencia. "
+               "Así no sabes cuál de tus comunidades pasará la noche más fría. "
+               "Necesitas ver el frío lugar por lugar. "
+               "¿Y si una herramienta lo hiciera por ti?"),
     ),
     Slide(
         clave="solucion",
         etiqueta="Qué hace Climanchu",
-        titulo="Del pronóstico borroso a un plan de abrigo.",
+        titulo="De un solo dato a un plan de abrigo.",
         paneles=(
             Panel(dibujo="cubitos", texto="1. Ve el frío de cerca."),
             Panel(dibujo="orden", texto="2. Ordena a quién ir."),
@@ -102,9 +108,9 @@ SLIDES: tuple[Slide, ...] = (
                   detalle="Y arma el informe para entregar."),
         ),
         cierre="Un asistente de inteligencia artificial también puede consultarlo.",
-        notas=("Eso hace Climanchu. "
-               "Con inteligencia artificial, vuelve el pronóstico más fino, lugar por lugar. "
-               "Luego ordena las comunidades: a quién llevar abrigo primero. "
+        notas=("Esa herramienta es Climanchu. "
+               "Con inteligencia artificial, afina el pronóstico para cada comunidad. "
+               "Luego las ordena: a cuál llevar abrigo primero. "
                "Calcula cuántas frazadas faltan y arma un informe listo para entregar. "
                "Y un asistente de inteligencia artificial también puede consultarlo. "
                "¿Cómo se ve?"),
@@ -120,11 +126,9 @@ SLIDES: tuple[Slide, ...] = (
         ),
         cierre="Pronóstico real de julio de 2024; comunidades de demostración. Prevé frío y viento: "
                "no predice lluvias ni huaicos. Umbrales no oficiales; no reemplaza a SENAMHI ni al EDAN.",
-        notas=("Lo veremos con tres preguntas: ¿dónde revisamos primero?, "
-               "¿en qué orden llevamos el abrigo? y ¿alcanza? "
-               "Usamos un pronóstico real de julio de dos mil veinticuatro. "
-               "Climanchu prevé frío y viento; no predice lluvias ni huaicos. "
-               "Apoya la decisión y no reemplaza a SENAMHI ni al EDAN."),
+        notas=("Lo veremos con tres preguntas: ¿dónde reviso primero?, "
+               "¿en qué orden llevo el abrigo? y ¿alcanza? "
+               "Climanchu no predice lluvias ni huaicos, y no reemplaza a SENAMHI ni al EDAN."),
     ),
 )
 

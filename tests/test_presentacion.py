@@ -51,11 +51,12 @@ def test_tres_o_cuatro_slides_con_notas_titulo_corto_e_ilustracion():
 
 
 def test_notas_son_una_historia_de_un_minuto_y_medio_como_maximo():
-    assert 140 <= pr.total_palabras() <= 210
-    assert pr.total_segundos() <= 90
+    assert 140 <= pr.total_palabras() <= 215        # antes 210: las slides 1 y 2 ahora presentan al personaje y el problema
+    assert pr.total_segundos() <= 92                # antes 90: mismo motivo (215 palabras a 140 por minuto)
     assert all(s.segundos > 0 for s in pr.SLIDES)
     for s in pr.SLIDES[:-1]:                                            # cada slide cierra con un gancho
         assert s.notas.rstrip().endswith("?"), s.clave
+    assert 60 <= pr.SLIDES[0].palabras <= 80 and 45 <= pr.SLIDES[1].palabras <= 65
     assert not re.search(r"\d", " ".join(s.notas for s in pr.SLIDES))   # números en palabras
 
 
@@ -185,7 +186,7 @@ def test_pagina_ppt_carga_y_abre_la_slide_del_enlace(ppt):
     h = _html(ppt)
     assert pr.SLIDES[1].titulo.replace(" ", " ") in h.replace(" ", " ")
     assert f"2 / {len(pr.SLIDES)}" in h
-    assert 'class="cm-sl-fig' in h and "<svg" in h and 'aria-label="El mismo territorio' in h   # la ilustración
+    assert 'class="cm-sl-fig' in h and "<svg" in h and 'aria-label="Una zona entera' in h   # la ilustración
     activas = re.findall(r'<section class="cm-slide activa" data-slide="(\d)"', h)
     assert activas == ["2"]                                             # solo la del enlace se ve
     assert h.count('<section class="cm-slide') == len(pr.SLIDES)       # las demás esperan (cambio sin recargar)
@@ -396,6 +397,51 @@ def test_grabar_ni_el_atajo_muestra_controles_en_un_navegador_real():
 
 def test_pista_del_atajo_en_la_vista_de_notas():
     assert styles.PPT_ATAJO_TEXTO in _html(_app(notas="1"))
+
+
+# ----------------------------------------------------------------------------- hilo narrativo de las slides 1 y 2
+def test_slide_1_presenta_al_protagonista_y_la_decision():
+    s = pr.SLIDES[0]
+    for t in (s.titulo, s.notas):
+        assert re.search(r"Defensa Civil", t)
+    assert re.search(r"responsable de Defensa Civil de una municipalidad", s.notas)
+    assert re.search(r"¿A (cuál|quién) .*primero\?", s.notas + " " + s.titulo)       # la pregunta de decisión
+    assert "frazadas" in s.notas and "helada" in s.notas
+    i_pregunta = s.notas.index("primero?")
+    assert s.notas.index("mil ochenta y ocho") > i_pregunta                       # primero el personaje, luego el dato
+    assert "Defensa Civil" in _visible(s)
+
+
+def test_notas_sin_sujeto_vago():
+    for s in pr.SLIDES:
+        assert not re.search(r"\balguien\b", s.notas, re.I), s.clave
+        assert not re.search(r"(?:^|[.?!:]\s*|¿)(?:esto|eso)\b", s.notas, re.I), s.clave   # sin «Esto/Eso» sin referente
+
+
+def test_slide_2_explica_un_solo_dato_y_la_diferencia():
+    s = pr.SLIDES[1]
+    assert "un solo dato" in _visible(s).lower() and "un solo dato" in s.notas.lower()
+    assert "hasta veintidós grados" in s.notas and "hasta 22" in _visible(s)
+    assert "borros" not in (_visible(s) + s.notas + pr.SLIDES[2].titulo).lower()       # sin la metáfora vaga
+    assert len(s.titulo.split()) <= 10
+
+
+def test_ganchos_empalman_de_una_slide_a_la_siguiente():
+    n1, n2, n3 = (s.notas for s in pr.SLIDES[:3])
+    assert "pronóstico" in n1.split("?")[-2] and n2.startswith("El pronóstico de hoy")    # la 1 pasa el testigo a la 2
+    assert "lugar por lugar" in n2 and n2.rstrip().endswith("?")                           # la 2 anuncia lo que falta
+    assert n3.startswith("Esa herramienta es Climanchu") and "lugar por lugar" not in n3  # la 3 responde sin repetir
+
+
+def test_slide_2_ilustraciones_con_rotulos_y_niveles_completos():
+    una, cada = il.dibujo("una_zona"), il.dibujo("cada_lugar")
+    assert "un solo dato" in _svg_texto(una) and "puna" in _svg_texto(una) and "valle" in _svg_texto(una)
+    t = _svg_texto(cada)
+    assert "puna: helada" in t and "valle: templado" in t
+    assert "!!" in t and "revisar primero" in t and "sin alerta" in t           # color + símbolo + texto
+    assert "var(--rojo-f)" in cada and "var(--verde-f)" in cada
+    assert not re.search(r"\d", t + _svg_texto(una))                             # sin temperaturas inventadas
+    assert pr.SLIDES[1].grande and "sl-dibujo-g" in styles.CSS
 
 
 # ----------------------------------------------------------------------------- vínculo con El Niño costero (sin causalidad)

@@ -78,13 +78,14 @@ def noche() -> str:
         out += _casa(cx, cy, 56)
         out += _rect(cx + 2, cy + 18, 52, 6, "mapa-nieve")                     # escarcha en el techo
         out += _texto(cx + 64, cy + 30, "?", "papel", 30, "700", "middle")
+    out += _texto(238, 72, "comunidades", "papel", 20, "700", "middle")
     out += _frazada(26, 150, 84, 30) + _frazada(26, 184, 84, 30)
     out += _texto(68, 242, "abrigo", "papel", 20, "700", "middle")
     return _svg(420, 270, "Seis comunidades de noche, con escarcha, y una sola pila de frazadas: "
                           "¿a cuál llevamos primero?", out)
 
 
-# ----------------------------------------------------------------------------- slide 2: borroso frente a detallado
+# ----------------------------------------------------------------------------- slide 2: un solo dato frente a cada lugar
 # Del frío de la puna (azules, nieve) al valle más templado (tierra, naranja). Índices en TONOS.
 TONOS = ("mapa-nieve", "mapa-hielo", "mapa-azul", "mapa-azul-g", "mapa-lila", "mapa-piedra", "mapa-tierra",
          "naranja-o", "naranja")
@@ -92,24 +93,40 @@ MOSAICO = ((0, 0, 1, 2, 3, 5), (0, 1, 2, 3, 5, 6), (1, 2, 4, 5, 6, 7), (2, 3, 5,
            (4, 5, 7, 8, 8, 7))
 
 
-def borroso() -> str:
-    """El pronóstico de hoy: un solo cuadro grande, borroso y de un solo color."""
-    out = ('<defs><filter id="cm-borroso" x="-20%" y="-20%" width="140%" height="140%">'
-           '<feGaussianBlur stdDeviation="9"/></filter></defs>')
-    out += f'<g filter="url(#cm-borroso)">{_rect(40, 40, 240, 240, "mapa-piedra-l")}</g>'
-    return _svg(320, 320, "Un solo cuadro grande, borroso y de un solo color: el pronóstico de hoy", out)
+def _paisaje(montana: str, nieve: str, suelo: str, techo_puna: str, techo_valle: str) -> str:
+    """La misma zona en los dos dibujos: una montaña con nieve (puna) y, abajo, un valle con casitas."""
+    out = _rect(0, 0, 400, 320, "s2", 'rx="10"')
+    out += _rect(0, 215, 400, 105, suelo)
+    out += f'<polygon points="40,215 150,95 260,215" style="fill:{_v(montana)}"/>'
+    out += f'<polygon points="150,95 176,128 163,123 150,138 137,123 124,128" style="fill:{_v(nieve)}"/>'
+    for x in (102, 152):
+        out += _casa(x, 156, 46, techo_puna)
+    for x in (36, 96):
+        out += _casa(x, 226, 52, techo_valle)
+    return out
 
 
-def mosaico() -> str:
-    """El mismo territorio en cuadritos: azul y nieve en la puna, tierra y naranja en el valle."""
-    out, lado, hueco = "", 38, 2.4
-    for r, fila in enumerate(MOSAICO):
-        for c, t in enumerate(fila):
-            out += _rect(40 + c * (lado + hueco), 40 + r * (lado + hueco), lado, lado, TONOS[t])
-    out += _rect(46, 48, 86, 32, "sunk", 'rx="4" opacity=".82"') + _texto(89, 71, "puna", "text", 22, "700", "middle")
-    out += _rect(190, 238, 86, 32, "sunk", 'rx="4" opacity=".82"') + _texto(233, 261, "valle", "text", 22, "700", "middle")
-    return _svg(320, 320, "El mismo territorio hecho de cuadritos: azul y nieve en la puna, "
-                          "tierra y naranja en el valle", out)
+def una_zona() -> str:
+    """Hoy: toda la zona, de la puna al valle, con UN solo dato (un solo rótulo, todo en el mismo gris)."""
+    out = _paisaje("line2", "line", "line", "piedra-l", "piedra-l")
+    out += (f'<rect x="3" y="3" width="394" height="314" rx="9" style="fill:none;stroke:{_v("text")};'
+            'stroke-width:3;stroke-dasharray:10 7"/>')
+    out += _rect(80, 22, 240, 46, "sunk", 'rx="8"') + _texto(200, 54, "un solo dato", "text", 28, "700", "middle")
+    out += _texto(222, 150, "puna", "text", 24) + _texto(222, 268, "valle", "text", 24)
+    return _svg(400, 320, "Una zona entera, de la puna al valle, con un solo dato para todo el lugar", out)
+
+
+def cada_lugar() -> str:
+    """Lo que hace falta: el frío de cada comunidad. Puna helada (rojo, !!) y valle templado (verde, o)."""
+    out = _paisaje("mapa-azul-g", "mapa-nieve", "mapa-tierra", "azul", "piedra")
+    out += (f'<rect x="1.5" y="1.5" width="397" height="317" rx="9" style="fill:none;stroke:{_v("line2")};'
+            'stroke-width:3"/>')
+    out += _rect(196, 96, 198, 96, "sunk", 'rx="8" opacity=".92"') + _texto(210, 126, "puna: helada", "text", 23)
+    out += _nivel(210, 140, "rojo", 19)
+    out += _rect(196, 220, 198, 94, "sunk", 'rx="8" opacity=".92"') + _texto(210, 250, "valle: templado", "text", 23)
+    out += _nivel(210, 264, "verde", 19)
+    return _svg(400, 320, "La misma zona con el frío de cada comunidad: la puna helada, en rojo, revisar primero; "
+                          "el valle templado, en verde, sin alerta", out)
 
 
 # ----------------------------------------------------------------------------- slide 3: los tres pasos
@@ -202,7 +219,7 @@ def pantalla_abrigo() -> str:
     return _pantalla(out, "Pantalla del abrigo: la barra de frazadas que hay y el tramo punteado de las que faltan")
 
 
-DIBUJOS = {"noche": noche, "borroso": borroso, "mosaico": mosaico, "cubitos": cubitos, "orden": orden,
+DIBUJOS = {"noche": noche, "una_zona": una_zona, "cada_lugar": cada_lugar, "cubitos": cubitos, "orden": orden,
            "abrigo": abrigo, "pantalla_donde": pantalla_donde, "pantalla_orden": pantalla_orden,
            "pantalla_abrigo": pantalla_abrigo}
 
