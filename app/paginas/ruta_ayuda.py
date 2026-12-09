@@ -11,7 +11,7 @@ import streamlit as st
 from .. import contexto as cx
 from .. import recursos_ui as ui
 from .. import ruta as rt
-from .. import styles
+from .. import styles, tiempo
 from . import PAGINAS, esc, md, titulo
 
 
@@ -113,7 +113,7 @@ def tarjeta_abrigo_html(calc: dict, est: list[dict], ventana_txt: str) -> str:
     return (f'<div class="cm-kpis">'
             f'<div class="cm-kpi dest"><span>Abrigo</span><b class="{"na" if na else ""}">{esc(grande)}</b>'
             f'<small>Requeridas: {esc(req)} · netas en almacén: {esc(cierre["neto"])}</small></div>'
-            f'<div class="cm-kpi"><span class="cm-def" title="{esc(styles.GLOSARIO["ventana"])}">Ventana evaluada</span>'
+            f'<div class="cm-kpi"><span class="cm-def" title="{esc(styles.GLOSARIO["ventana"])}">Tramo evaluado</span>'
             f'<b style="font-family:var(--f-body);font-size:var(--t-xl)">{ventana_txt}</b></div></div>')
 
 
@@ -125,9 +125,9 @@ def render(d: cx.Datos) -> None:
     calc = cx.calculo_recursos()
     est = rt.estaciones(d.prio, d.lima, h, largo, cx.serie(sim), calc, rt.frazadas_por_persona(st.session_state))
     if est:
-        md(tarjeta_abrigo_html(calc, est, f"{largo} h desde {esc(d.lima[h])} (hora de Lima)<br>"
+        md(tarjeta_abrigo_html(calc, est, f"Próximas {largo} horas, desde {esc(tiempo.desde_texto(d.ctx_informe['times'][h], d.fuente == 'demo'))} (hora de Lima)<br>"
                                           f"<span style='font-weight:var(--w-normal);font-size:.98rem;color:var(--faint)'>"
-                                          f"{esc(rt.frase_conteo(est))}</span>"))
+                                          f"{esc(rt.frase_conteo_natural(est))}</span>"))
     with st.expander("Cambiar la ventana evaluada (cambia el orden)", expanded=False, icon=styles.ic("hora")):
         md(f'<p class="cm-small">{esc(styles.GLOSARIO["ventana"])}</p>')
         cx.controles_ventana(d)

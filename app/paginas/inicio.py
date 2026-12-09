@@ -8,6 +8,7 @@ from .. import contexto as cx
 from .. import ruta as rt
 from .. import styles
 from ..map3d import render_html
+from .. import tiempo
 from . import enlace, esc, md, titulo
 
 
@@ -33,11 +34,13 @@ def fila_html(e: dict) -> str:
 def render(d: cx.Datos) -> None:
     h, largo, sim = cx.ventana(d)
     est = rt.estaciones(d.prio, d.lima, h, largo, cx.serie(sim))
-    a = d.lima[h] if d.lima else ""
-    # 1) La pregunta y UNA línea de apoyo (ventana + conteo). Misma cabecera y mismos espacios que las demás páginas.
+    # 1) La pregunta y UNA frase de apoyo que se entiende sola (tramo evaluado + conteo). Mismas cabecera y espacios.
+    demo = d.fuente == "demo"
+    desde = tiempo.desde_texto(d.ctx_informe["times"][h], demo) if d.ctx_informe.get("times") else ""
     titulo("¿Dónde revisar primero?",
-           (f'Próximas <b>{largo} h</b> desde <b>{esc(a)}</b> (hora de Lima) · {esc(rt.frase_conteo(est))}'
-            if est else ""), lectura=False)
+           (f'Vemos <span class="cm-def" title="{esc(tiempo.TIP_VENTANA)}">las próximas <b>{largo} horas</b></span>, '
+            f'desde <b>{esc(desde)}</b> (hora de Lima). En ese tiempo: {esc(rt.frase_conteo_natural(est))}.'
+            if est and desde else ""), lectura=False)
     if sim:
         md(styles.sim_html())
 

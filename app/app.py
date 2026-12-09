@@ -106,7 +106,7 @@ else:
             modo_txt = st.segmented_control(
                 "Pronóstico", cx.MODOS, key=cx.K_MODO, default=cx.MODOS[0], required=True,
                 label_visibility="collapsed",
-                help="Demostración: un ejemplo real de julio 2024, funciona sin internet. "
+                help="Demostración: un pronóstico real guardado de julio de 2024, funciona sin internet. "
                      "En vivo: trae el pronóstico de hoy (necesita internet).") or cx.MODOS[0]
 
 zona_fuente = st.empty() if SOLO_SLIDE else st.container(key="cm_fuente")   # renglón propio: de dónde sale el pronóstico
@@ -117,7 +117,7 @@ if datos.aviso:                                   # «En vivo» falló: volver a
     st.session_state[cx.K_VOLVER_DEMO] = True
     st.rerun()
 if not SOLO_SLIDE:
-    zona_fuente.markdown(styles.source_html(datos.fuente, datos.rango, datos.segundos), unsafe_allow_html=True)
+    zona_fuente.markdown(styles.source_html(datos.fuente, datos.rango, datos.segundos, datos.rango_corto), unsafe_allow_html=True)
 if st.session_state.get(cx.K_FALLO_VIVO):
     with st.container(key="cm_aviso_vivo"):
         st.warning(cx.AVISO_VIVO, icon=styles.ic("sin_red"))

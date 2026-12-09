@@ -336,15 +336,49 @@ def test_en_vivo_fallido_vuelve_a_demostracion_con_aviso_en_espanol(monkeypatch)
 
 
 def test_fuente_sin_jerga_en_el_texto_visible():
-    h = styles.source_html("demo", "17 jul 07:00 → 19 jul 2024 06:00 (hora de Lima)", 6)
+    h = styles.source_html("demo", "del miércoles 17 de julio, 7:00 a. m., al viernes 19 de julio, 6:00 a. m. (hora de Lima)",
+                           6, "del 17 al 19 de julio de 2024")
     visible = h.split(">", 1)[1]
     import re
     texto = re.sub(r'title="[^"]*"', "", h)
     texto = re.sub(r"<[^>]+>", "", texto)
     assert "GFS" not in texto and "reto" not in texto and "modelo" not in texto
-    assert "ejemplo real de julio 2024" in texto and "no es el pronóstico de hoy" in texto
+    assert "Datos de demostración" in texto and "17 al 19 de julio de 2024" in texto and "No es el de hoy" in texto
+    assert "→" not in h and "19 de julio" in h                            # sin flechas; el rango completo va en el tooltip
     assert "GFS" in h                                                     # lo técnico queda en el tooltip
     assert visible
+
+
+def test_fuente_en_vivo_sin_la_palabra_demostracion():
+    h = styles.source_html("open-meteo", "del jueves 9 de diciembre, 7:00 a. m., al sábado 11 de diciembre, 6:00 a. m. (hora de Lima)", 6)
+    assert "emostración" not in h and "Pronóstico de hoy" in h and "9 de diciembre" in h and "→" not in h
+
+
+def test_inicio_frase_de_apoyo_en_lenguaje_natural(app):
+    ir(app, "")
+    md = [m.value for m in app.markdown]
+    lead = next(v for v in md if 'class="cm-lead"' in v)
+    assert "miércoles 17 de julio" in lead and ("24 horas" in lead or "48 horas" in lead) and ("a. m." in lead or "p. m." in lead)
+    assert "comunidad en rojo" in lead or "comunidades en rojo" in lead
+    assert "0 sin datos" not in lead and "→" not in lead
+    cab = next(v for v in md if 'class="cm-fuente"' in v)
+    assert "Datos de demostración" in cab and "→" not in cab and "2024" in cab
+
+
+def test_conteo_natural_singular_plural_y_sin_datos():
+    def e(n): return [{"nivel": n}]
+    est = e("ROJO") + e("ÁMBAR") * 3 + e("VERDE") * 2
+    assert rt.frase_conteo_natural(est) == "1 comunidad en rojo, 3 en ámbar y 2 en verde"
+    assert rt.frase_conteo_natural(est * 2 + e("PENDIENTE")) == (
+        "2 comunidades en rojo, 6 en ámbar, 4 en verde y 1 sin datos de pronóstico")
+
+
+def test_tiempo_fechas_en_espanol():
+    from app import tiempo
+    assert tiempo.desde_texto("2024071712", True) == "el miércoles 17 de julio a las 7:00 a. m."
+    assert tiempo.rango_corto(["2024071712", "2024071911"]) == "del 17 al 19 de julio de 2024"
+    from datetime import date
+    assert tiempo.desde_texto("2026120919", False, date(2026, 12, 9)) == "hoy a las 2:00 p. m."
 
 
 def test_arranque_con_python_m_no_rompe_por_import_circular():
@@ -390,7 +424,7 @@ def test_inicio_pregunta_luego_mapa_luego_franja_de_tres_y_boton(app):
         if tipo == "markdown":
             v = el.value
             if 'class="cm-h1"' in v:
-                assert "¿Dónde revisar primero?" in v and "Próximas" in v     # la pregunta + su línea de apoyo
+                assert "¿Dónde revisar primero?" in v and "próximas" in v     # la pregunta + su línea de apoyo
                 orden.append("titulo")
             if 'class="cm-top3 cm-franja3"' in v:
                 assert v.count('class="cm-fila ') == 3

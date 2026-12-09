@@ -134,6 +134,18 @@ def frase_conteo(est: list[dict]) -> str:
             f"{c['PENDIENTE']} sin datos de pronóstico")
 
 
+def frase_conteo_natural(est: list[dict]) -> str:
+    """'1 comunidad en rojo, 3 en ámbar y 2 en verde' (+ ' y N sin datos de pronóstico' solo si hay).
+
+    «Sin datos de pronóstico» (PENDIENTE) significa verificar, nunca «sin riesgo»."""
+    c = conteo_niveles(est)
+    r = c["ROJO"]
+    partes = [f"{r} comunidad{'' if r == 1 else 'es'} en rojo", f"{c['ÁMBAR']} en ámbar", f"{c['VERDE']} en verde"]
+    if c["PENDIENTE"]:
+        partes.append(f"{c['PENDIENTE']} sin datos de pronóstico")
+    return ", ".join(partes[:-1]) + " y " + partes[-1]
+
+
 def frase_cambios(prio: dict | None, h: int = 0, largo: int = 24, serie: str = "real") -> str:
     """'5 de 6 comunidades cambian de nivel o de puesto (4 de nivel, 4 de puesto)' frente al global de 27 km.
 

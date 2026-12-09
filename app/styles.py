@@ -526,14 +526,17 @@ def vacio_html(texto: str) -> str:
     return f'<div class="cm-vacio" role="status">{_h.escape(texto)}</div>'
 
 
-def source_html(source: str, rango: str, seconds: float | None) -> str:
+def source_html(source: str, rango: str, seconds: float | None, corto: str = "") -> str:
     """Rótulo de la fuente del pronóstico, en palabras de la usuaria. Lo técnico va en el tooltip (title)."""
     extra = f" El modelo tardó {seconds:.0f} s." if seconds else ""
     if source == "demo":
         tec = ("Pronóstico global GFS real, del reto de la Hackathon IA PUCP 2026 (julio 2024), afinado a 3 km por "
                "el modelo Climanchu." + extra)
-        chip = (f'<span class="cm-pill demo" title="{tec}"><b>Datos de demostración</b> · ejemplo real de julio 2024, '
-                'no es el pronóstico de hoy</span>')
+        asi = f"así fue el pronóstico real {corto}" if corto else "así fue un pronóstico real guardado"
+        det = f" Cubre {rango}." if rango else ""
+        chip = (f'<span class="cm-pill demo" title="{tec}{det}"><b>Datos de demostración:</b> {asi}. '
+                'No es el de hoy.</span>')
+        return f'<div class="cm-fuente">{chip}</div>'
     else:
         nombre = {"open-meteo": "Open-Meteo", "cache": "Open-Meteo, copia guardada"}.get(source, source)
         tec = f"Pronóstico global GFS de hoy ({nombre}), afinado a 3 km por el modelo Climanchu.{extra}"
@@ -561,7 +564,7 @@ GLOSARIO = {
     "empate": "Empate técnico: el riesgo es casi igual al de la siguiente comunidad; el orden entre ambas puede invertirse.",
     "umbral": "Cerca del umbral: con el margen de error del modelo, el nivel podría cambiar. Confirmar en campo.",
     "exposicion": "Exposición destacada: helada, frío (≤ 4 °C) o viento fuerte (≥ 25 km/h) previstos en la ventana.",
-    "ventana": "Ventana evaluada: el periodo de horas (24 o 48) que se revisa, desde la hora elegida.",
+    "ventana": "Es el tramo de tiempo que se evalúa: 24 horas por defecto o 48 si lo cambias, contado desde la hora elegida.",
     "comprometido": "Comprometido: ya reservado para otro uso; no está libre.",
     "neto": "Neto: lo que queda libre en almacén (disponible − comprometido).",
 }

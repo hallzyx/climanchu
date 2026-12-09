@@ -19,7 +19,8 @@ from . import recursos_ui as ui
 from . import styles
 from .informe_ui import contexto_pronostico
 from .priorizacion import build_priorizacion
-from .services import align_gfs, build_payload, lima_range_label
+from .services import align_gfs, build_payload
+from .tiempo import rango_corto, rango_natural
 
 # Claves compartidas de la ventana evaluada (las mismas que usaba la sección Recursos/Informe)
 K_HORA = ui.clave("h3hora")         # índice de la hora de inicio (hora de Lima)
@@ -51,7 +52,7 @@ def pronostico(modo: str, hora_utc: str):
     # Hito 5: series de las comunidades para el informe PDF (mismas funciones que la priorización)
     ctx = contexto_pronostico(f.Y, f.times, X, m.wrf_lats, m.wrf_lons, m.statics.glat, m.statics.glon, f.source)
     ctx_id = f"{modo}|{hora_utc}|{f.source}|{f.times[0]}-{f.times[-1]}"
-    return payload, f.source, lima_range_label(f.times), f.seconds, ctx, ctx_id
+    return payload, f.source, rango_natural(f.times), f.seconds, ctx, ctx_id, rango_corto(f.times)
 
 
 @dataclass
@@ -62,6 +63,7 @@ class Datos:
     segundos: float | None
     ctx_informe: dict
     ctx_id: str
+    rango_corto: str = ""
     aviso: str | None = None
 
     @property
@@ -92,7 +94,7 @@ def obtener_datos(modo_txt: str) -> Datos:
 
 
 AVISO_VIVO = ("No se pudo traer el pronóstico de hoy (el servicio está saturado o no hay conexión). "
-              "Te mostramos un ejemplo real de julio 2024.")
+              "Te mostramos el pronóstico real guardado del 17 al 19 de julio de 2024.")
 K_FALLO_VIVO = "cm_fallo_vivo"      # detalle técnico del último fallo de «En vivo» (se muestra en un desplegable)
 K_VOLVER_DEMO = "cm_volver_demo"    # pide devolver el conmutador a «Demostración» antes de dibujarlo
 
